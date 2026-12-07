@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: waiting-room-admission-gateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  {{- if not .Values.cpuScaling.enabled }}
+  replicas: {{ .Values.replicas.admissionGateway }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app: waiting-room-admission-gateway
+  template:
+    metadata:
+      labels:
+        app: waiting-room-admission-gateway
+    spec:
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 2
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: waiting-room-admission-gateway
+      serviceAccountName: waiting-room-admission-gateway
+      containers:
+        - name: waiting-room-admission-gateway
+          image: {{ .Values.images.admissionGateway | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            {{- include "waiting-room.upstreamEnv" . | nindent 12 }}
+            - name: TICKET_API_URL
+              value: "http://waiting-room-ticket-api:8080"
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: waiting-room-admission-gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: waiting-room-admission-gateway
+spec:
+  selector:
+    app: waiting-room-admission-gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: gateway.k8s.aws/v1beta1
+kind: TargetGroupConfiguration
+metadata:
+  name: waiting-room-admission-gateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetReference:
+    group: ""
+    kind: Service
+    name: waiting-room-admission-gateway
+  defaultConfiguration:
+    targetType: ip
+    protocol: HTTP
+    protocolVersion: HTTP1
+    healthCheckConfig:
+      healthCheckPort: "8080"
+      healthCheckPath: "/ready"
+      healthCheckProtocol: HTTP

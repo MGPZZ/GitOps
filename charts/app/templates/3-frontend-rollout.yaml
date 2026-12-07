@@ -1,3 +1,13 @@
+{{- define "app.frontendBackends" -}}
+- backendRefs:
+    - name: mak-app-active
+      port: 80
+      weight: 100
+    - name: mak-app-preview
+      port: 80
+      weight: 0
+{{- end -}}
+
 {{- if .Values.components.frontend -}}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -10,14 +20,46 @@ spec:
       namespace: default
   hostnames:
     - "{{ .Values.hostname }}"
+  {{- if .Values.waitingRoom.enabled }}
   rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /waiting-room/socket.io
+      backendRefs:
+        - name: waiting-room-socket
+          namespace: {{ .Values.waitingRoom.namespace }}
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /waiting-room
+      backendRefs:
+        - name: waiting-room-frontend
+          namespace: {{ .Values.waitingRoom.namespace }}
+          port: 80
     - backendRefs:
-        - name: mak-app-active
+        - name: waiting-room-admission-gateway
+          namespace: {{ .Values.waitingRoom.namespace }}
           port: 80
-          weight: 100
-        - name: mak-app-preview
-          port: 80
-          weight: 0
+  {{- else }}
+  rules:
+    {{- include "app.frontendBackends" . | nindent 4 }}
+  {{- end }}
+{{- if or .Values.waitingRoom.prepare .Values.waitingRoom.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bank-frontend-upstreams
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # A detached route never receives Gateway parent health conditions.
+    argocd.argoproj.io/ignore-healthcheck: "true"
+spec:
+  rules:
+    {{- include "app.frontendBackends" . | nindent 4 }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -68,7 +110,7 @@ spec:
       trafficRouting:
         plugins:
           argoproj-labs/gatewayAPI:
-            httpRoute: mak-app-route
+            httpRoute: {{ ternary "bank-frontend-upstreams" "mak-app-route" .Values.waitingRoom.enabled }}
             namespace: {{ .Release.Namespace | default "default" }}
       steps:
         - setWeight: 10
@@ -84,6 +126,9 @@ spec:
         tier: web
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
+        {{- if .Values.backendQueue.enabled }}
+        checksum/service-api-config: {{ include "app.serviceApiAddresses" . | sha256sum }}
+        {{- end }}
     spec:
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
@@ -96,6 +141,12 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy | default "IfNotPresent" }}
           ports:
             - containerPort: 8080
+          {{- if or .Values.waitingRoom.prepare .Values.waitingRoom.enabled }}
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          {{- end }}
           resources:
             requests:
               cpu: {{ .Values.resources.frontend.requests.cpu | quote }}

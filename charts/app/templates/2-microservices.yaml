@@ -266,6 +266,9 @@ spec:
         app: ledgerwriter
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
+        {{- if .Values.backendQueue.enabled }}
+        checksum/service-api-config: {{ include "app.serviceApiAddresses" . | sha256sum }}
+        {{- end }}
     spec:
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
