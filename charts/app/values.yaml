@@ -80,9 +80,9 @@ autoscaling:
     activationThreshold: "0.02"
     prometheus:
       serverAddress: "http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090"
-# Bank of Anthos Locust load generator.
+# loadgenerator 사용 할 때는 enabled: true  /  사용하지 않는다면 enalbed:false
 loadgen:
-  enabled: false
+  enabled: true
   host: "https://vche.cloud"
   users: 5
   spawnRate: 1
