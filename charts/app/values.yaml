@@ -47,6 +47,12 @@ secrets:
   # JWT 키 본문은 이 Chart에 넣지 않습니다. Secret은 배포 전에 별도로 생성해야 합니다.
   # Secret에는 jwtRS256.key와 jwtRS256.key.pub가 있어야 합니다.
   existingSecret: "jwt-key"
+waitingRoom:
+  prepare: false
+  enabled: false
+  namespace: waiting-room
+backendQueue:
+  enabled: false
 components:
   backend: true
   frontend: true
