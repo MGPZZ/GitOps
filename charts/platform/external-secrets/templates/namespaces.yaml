@@ -1,0 +1,18 @@
+{{- range .Values.namespaces }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ . }}
+  annotations:
+    helm.sh/resource-policy: keep
+{{- end }}
+{{- if .Values.features.enableWaitingRoom }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: waiting
+  annotations:
+    helm.sh/resource-policy: keep
+{{- end }}

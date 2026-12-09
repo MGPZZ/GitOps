@@ -1,0 +1,45 @@
+env: "dev"
+repoURL: "https://github.com/MGPZZ/GitOps.git"
+targetRevision: "main"
+
+awsAccountId: "564928162046"
+region: "ap-northeast-2"
+ecrRegistry: "564928162046.dkr.ecr.ap-northeast-2.amazonaws.com"
+domain: "vche.cloud"
+clusterName: "side-project-eks"
+
+secretsManagerPrefix: "side-project"
+ssmPrefix: "/dev"
+appResourcesFile: ""
+
+buckets:
+  cnpgBackup: "side-project-cnpg-backup-564928162046"
+  thanosMetrics: "side-project-thanos-metrics-564928162046"
+
+irsa:
+  cnpgRoleArn: ""
+  thanosRoleArn: ""
+  natControllerRoleArn: ""
+  esoNamespace: "external-secrets"
+  esoServiceAccount: "external-secrets"
+
+priorityClasses:
+  observability: "node-observability"
+  serviceCritical: "service-critical"
+  supportWorkload: "support-workload"
+
+features:
+  waitingRoom: false
+  krrAnalyzer: true
+  natFailover: true
+  tgGateway: false
+  locust: false
+  krrDemoSeed: false
+
+krrDemoSeedImage: ""
+natProbeTargets:
+  - "1.1.1.1:53"
+  - "8.8.8.8:53"
+natRecoveryTargets:
+  - "8.8.4.4:53"
+natControllerTag: "latest"

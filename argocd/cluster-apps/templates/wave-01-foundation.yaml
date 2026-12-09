@@ -1,0 +1,124 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-secrets-config
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/platform/external-secrets
+    helm:
+      valuesObject:
+        region: {{ .Values.region }}
+        env: {{ .Values.env }}
+        esoNamespace: {{ .Values.irsa.esoNamespace }}
+        esoServiceAccount: {{ .Values.irsa.esoServiceAccount }}
+        secretsManagerPrefix: {{ .Values.secretsManagerPrefix }}
+        ssmPrefix: {{ .Values.ssmPrefix }}
+        features:
+          enableNatFailover: {{ .Values.features.natFailover }}
+          enableKrr: {{ .Values.features.krrAnalyzer }}
+          enableTgGateway: {{ .Values.features.tgGateway }}
+          enableWaitingRoom: {{ .Values.features.waitingRoom }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: external-secrets
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: reflector
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: platform
+  source:
+    repoURL: https://emberstack.github.io/helm-charts
+    chart: reflector
+    targetRevision: "10.0.65"
+    helm:
+      valuesObject:
+        priorityClassName: {{ .Values.priorityClasses.supportWorkload }}
+        nodeSelector:
+          role: management
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd-config
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/platform/argocd-config
+    helm:
+      valuesObject:
+        domain: {{ .Values.domain }}
+        thanos:
+          bucket: {{ .Values.buckets.thanosMetrics }}
+          region: {{ .Values.region }}
+        prometheusAuth:
+          priorityClassName: {{ .Values.priorityClasses.supportWorkload }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter-resources
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/platform/karpenter
+    helm:
+      valuesObject:
+        eks_name: {{ .Values.clusterName }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

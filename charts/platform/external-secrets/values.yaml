@@ -1,0 +1,20 @@
+region: "ap-northeast-2"
+env: "dev"
+esoNamespace: "external-secrets"
+esoServiceAccount: "external-secrets"
+
+secretsManagerPrefix: "side-project"
+ssmPrefix: "/dev"
+
+features:
+  enableNatFailover: true
+  enableKrr: true
+  enableTgGateway: false
+  enableWaitingRoom: false
+
+namespaces:
+  - frontend
+  - backend
+  - monitoring
+  - finops
+  - manage

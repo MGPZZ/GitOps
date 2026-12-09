@@ -1,0 +1,56 @@
+{{- $targets := dict -}}
+{{- range $name, $config := .Values.backendQueue.ports -}}
+{{- $url := printf "http://%s.%s.svc.cluster.local:8080" $name $.Values.backendNamespace -}}
+{{- $_ := set $targets $name (dict "port" $config.port "url" $url "concurrency" $.Values.backendQueue.concurrency "maxQueued" $.Values.backendQueue.maxQueued "waitMs" $.Values.backendQueue.waitMs "requestMs" $config.requestMs) -}}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-queue
+  namespace: {{ .Values.backendNamespace }}
+spec:
+  replicas: {{ .Values.replicas.backendQueue }}
+  selector:
+    matchLabels:
+      app: backend-queue
+  template:
+    metadata:
+      labels:
+        app: backend-queue
+    spec:
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      nodeSelector:
+        {{- toYaml .Values.backendQueueNodeSelector | nindent 8 }}
+      automountServiceAccountToken: false
+      containers:
+        - name: backend-queue
+          image: {{ include "waiting-room.image" (dict "root" . "image" .Values.images.backendQueue) | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            {{- include "waiting-room.redisEnv" . | nindent 12 }}
+            - name: BACKEND_TARGETS
+              value: {{ $targets | toJson | quote }}
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-queue
+  namespace: {{ .Values.backendNamespace }}
+spec:
+  selector:
+    app: backend-queue
+  ports:
+    {{- range $name, $config := .Values.backendQueue.ports }}
+    - name: http-{{ $config.port }}
+      port: {{ $config.port }}
+      targetPort: {{ $config.port }}
+    {{- end }}
+

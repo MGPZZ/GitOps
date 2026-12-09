@@ -1,0 +1,7 @@
+priorityClassName: support-workload
+storage:
+  storageClass: ebs-gp3
+  size: 10Gi
+backup:
+  roleArn: ""
+  bucket: "side-project-cnpg-backup-564928162046"

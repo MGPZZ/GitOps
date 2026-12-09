@@ -1,0 +1,156 @@
+{{- if .Values.features.natFailover }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: blackbox-exporter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/ops/blackbox-exporter
+    helm:
+      valuesObject:
+        priorityClassName: {{ .Values.priorityClasses.observability }}
+        targets: {{ .Values.natProbeTargets | toJson | fromJson }}
+        recoveryTargets: {{ .Values.natRecoveryTargets | toJson | fromJson }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nat-controller
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/ops/nat-controller
+    helm:
+      valuesObject:
+        image:
+          repository: "{{ .Values.ecrRegistry }}/nat-controller"
+          tag: {{ .Values.natControllerTag }}
+        roleArn: {{ .Values.irsa.natControllerRoleArn }}
+        region: {{ .Values.region }}
+        webhookSecretName: "nat-controller-webhook"
+        existingConfigSecret: "nat-controller-config"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: manage
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}
+{{- if .Values.features.krrAnalyzer }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finops-analyzer
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/ops/finops
+    helm:
+      valuesObject:
+        priorityClassName: {{ .Values.priorityClasses.supportWorkload }}
+        image:
+          repository: "{{ .Values.ecrRegistry }}/krr-analyzer"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: finops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: grafana-finops-dashboard
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/ops/grafana-finops-dashboard
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}
+{{- if .Values.features.tgGateway }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tg-gateway
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/ops/tg-gateway
+    helm:
+      valuesObject:
+        priorityClassName: {{ .Values.priorityClasses.supportWorkload }}
+        image:
+          repository: "{{ .Values.ecrRegistry }}/tg-gateway"
+        env:
+          targetBranch: {{ .Values.targetRevision }}
+          valuesFilePath: "{{ default (printf "environments/%s/app-resources.yaml" .Values.env) .Values.appResourcesFile }}"
+          telegramWebhookUrl: "https://alarm.{{ .Values.domain }}"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

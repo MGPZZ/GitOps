@@ -1,0 +1,18 @@
+domain: "test.vche.cloud"
+clusterName: "side-project-dev-test-eks"
+
+ssmPrefix: "/dev-test"
+appResourcesFile: "environments/dev/test/app-resources.yaml"
+
+irsa:
+  cnpgRoleArn: "arn:aws:iam::564928162046:role/side-project-dev-test-cnpg-s3-role"
+  thanosRoleArn: "arn:aws:iam::564928162046:role/side-project-dev-test-thanos-s3-role"
+  natControllerRoleArn: ""
+
+features:
+  waitingRoom: false
+  krrAnalyzer: false
+  natFailover: false
+  tgGateway: false
+  locust: true
+  krrDemoSeed: false

@@ -1,4 +1,0 @@
-image:
-  repository: ""
-  pullPolicy: Always
-  tag: "latest"

@@ -1,0 +1,71 @@
+image:
+  registry: quay.io
+  repository: thanos/thanos
+  tag: v0.35.1
+
+query:
+  priorityClassName: "support-workload"
+  enabled: true
+  replicaCount: 1
+  nodeSelector:
+    role: monitoring
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+  stores:
+    - "prometheus-operated.monitoring.svc.cluster.local:10901"
+    - "thanos-storegateway.monitoring.svc.cluster.local:10901"
+  serviceAccount:
+    create: true
+    name: thanos-query
+
+queryFrontend:
+  priorityClassName: "support-workload"
+  nodeSelector:
+    role: monitoring
+
+storegateway:
+  priorityClassName: "support-workload"
+  enabled: true
+  replicaCount: 1
+  nodeSelector:
+    role: monitoring
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+  persistence:
+    storageClass: "ebs-gp3"
+  serviceAccount:
+    create: true
+    name: thanos-store
+    automountServiceAccountToken: true
+
+compactor:
+  priorityClassName: "support-workload"
+  enabled: true
+  nodeSelector:
+    role: monitoring
+  retentionResolutionRaw: 30d
+  retentionResolution5m: 30d
+  retentionResolution1h: 30d
+  persistence:
+    enabled: true
+    storageClass: "ebs-gp3"
+    size: 10Gi
+  serviceAccount:
+    create: true
+    name: thanos-compactor
+
+bucketweb:
+  enabled: false
+
+receive:
+  enabled: false
