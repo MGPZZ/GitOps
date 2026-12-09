@@ -84,7 +84,7 @@ autoscaling:
 loadgen:
   enabled: true
   host: "https://vche.cloud"
-  users: 5
+  users: 1000
   spawnRate: 1
   logLevel: ERROR
   queueWaitTimeoutSeconds: 120
