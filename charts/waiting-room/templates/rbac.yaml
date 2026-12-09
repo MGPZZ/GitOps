@@ -37,3 +37,48 @@ roleRef:
   name: waiting-room-{{ $component }}
 {{- end }}
 
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: waiting-room-route-switch
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: waiting-room-route-switch
+  namespace: argocd
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    resourceNames: ["route-author"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: waiting-room-route-read
+  namespace: {{ .Values.frontendNamespace }}
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes"]
+    resourceNames: ["mak-app-route", "mak-app-waiting-route"]
+    verbs: ["get"]
+{{- range $role, $namespace := dict "waiting-room-route-switch" "argocd" "waiting-room-route-read" .Values.frontendNamespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $role }}
+  namespace: {{ $namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: waiting-room-route-switch
+    namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $role }}
+{{- end }}
+

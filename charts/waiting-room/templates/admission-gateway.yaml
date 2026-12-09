@@ -79,3 +79,40 @@ spec:
       healthCheckPort: "8080"
       healthCheckPath: "/ready"
       healthCheckProtocol: HTTP
+
+{{- range $hook, $enabled := dict "PostSync" "true" "PreDelete" "false" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: waiting-room-route-{{ $hook | lower }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/hook: {{ $hook | quote }}
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  activeDeadlineSeconds: 300
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: waiting-room-route-switch
+      nodeSelector:
+        {{- toYaml $.Values.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml $.Values.tolerations | nindent 8 }}
+      containers:
+        - name: route-switch
+          image: {{ $.Values.images.admissionGateway | quote }}
+          command: ["node", "-e"]
+          args:
+            - |-
+              {{- include "waiting-room.routeSwitch" $ | nindent 14 }}
+          env:
+            - name: NODE_EXTRA_CA_CERTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            - name: WAITING_ROOM_ENABLED
+              value: {{ $enabled | quote }}
+            - name: FRONTEND_NAMESPACE
+              value: {{ $.Values.frontendNamespace | quote }}
+{{- end }}

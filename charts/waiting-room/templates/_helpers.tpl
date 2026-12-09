@@ -22,3 +22,71 @@
   value: {{ .Values.upstreamHttpRouteName | quote }}
 {{- end -}}
 
+{{- define "waiting-room.routeSwitch" -}}
+const { readFileSync } = require("node:fs");
+const { setTimeout: delay } = require("node:timers/promises");
+
+const enabled = process.env.WAITING_ROOM_ENABLED;
+const frontendNamespace = encodeURIComponent(process.env.FRONTEND_NAMESPACE);
+const appPath = "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications/route-author";
+const routePath = "/apis/gateway.networking.k8s.io/v1/namespaces/" + frontendNamespace + "/httproutes/";
+const tokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token";
+const authorization = "Bearer " + readFileSync(tokenPath, "utf8").trim();
+
+async function request(method, path, patch) {
+  const response = await fetch("https://kubernetes.default.svc" + path, {
+    method,
+    headers: { authorization, "content-type": "application/json-patch+json" },
+    body: patch ? JSON.stringify(patch) : undefined,
+    signal: AbortSignal.timeout(10000),
+  });
+  if (method === "GET" && response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(method + " " + path + " returned HTTP " + response.status + ": " + await response.text());
+  }
+  return response.json();
+}
+
+async function switchRoute() {
+  const app = await request("GET", appPath);
+  if (!app) {
+    if (enabled === "false") return;
+    throw new Error("The route-author Argo CD Application is missing.");
+  }
+
+  const parameterName = "waitingRoom.enabled";
+  const parameters = app.spec.source.helm.parameters ?? [];
+  const existing = parameters.filter(parameter => parameter.name === parameterName);
+  const patch = [
+    { op: "test", path: "/metadata/resourceVersion", value: app.metadata.resourceVersion },
+  ];
+  if (existing.length !== 1 || existing[0].value !== enabled || existing[0].forceString) {
+    patch.push({
+      op: "add",
+      path: "/spec/source/helm/parameters",
+      value: [...parameters.filter(parameter => parameter.name !== parameterName), { name: parameterName, value: enabled }],
+    });
+  }
+
+  if (patch.length > 1) await request("PATCH", appPath, patch);
+
+  if (enabled === "false") {
+    // Keep the waiting backends alive until Argo CD restores the direct frontend route.
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const [directRoute, waitingRoute] = await Promise.all([
+        request("GET", routePath + "mak-app-route"),
+        request("GET", routePath + "mak-app-waiting-route"),
+      ]);
+      if (directRoute?.spec.parentRefs?.some(parent => parent.name === "my-gateway") && !waitingRoute) return;
+      await delay(3000);
+    }
+    throw new Error("The direct bank route was not restored or the waiting-room route was not removed.");
+  }
+}
+
+switchRoute().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
+{{- end -}}
+

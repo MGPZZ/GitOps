@@ -8,44 +8,78 @@
       weight: 0
 {{- end -}}
 
-{{- if .Values.components.frontend -}}
+{{- define "app.waitingRoomBackends" -}}
+- matches:
+    - path:
+        type: PathPrefix
+        value: /waiting-room/socket.io
+  backendRefs:
+    - name: waiting-room-socket
+      namespace: {{ .Values.waitingRoom.namespace }}
+      port: 80
+- matches:
+    - path:
+        type: PathPrefix
+        value: /waiting-room
+  backendRefs:
+    - name: waiting-room-frontend
+      namespace: {{ .Values.waitingRoom.namespace }}
+      port: 80
+- backendRefs:
+    - name: waiting-room-admission-gateway
+      namespace: {{ .Values.waitingRoom.namespace }}
+      port: 80
+{{- end -}}
+
+{{- define "app.frontendRoutes" -}}
+{{- $legacyOwner := not (hasKey .Values.components "routes") -}}
+{{- $waitingEnabled := .Values.waitingRoom.enabled -}}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: mak-app-route
   namespace: {{ .Release.Namespace | default "default" }}
+  {{- if or $legacyOwner $waitingEnabled }}
+  annotations:
+    {{- if $legacyOwner }}
+    # Keep the live route while the frontend Application hands it to route-author.
+    argocd.argoproj.io/sync-options: Prune=false
+    {{- else }}
+    argocd.argoproj.io/ignore-healthcheck: "true"
+    {{- end }}
+  {{- end }}
+spec:
+  {{- if or $legacyOwner (not $waitingEnabled) }}
+  parentRefs:
+    - name: my-gateway
+      namespace: default
+  {{- end }}
+  hostnames:
+    - "{{ .Values.hostname }}"
+  rules:
+    {{- if and $legacyOwner $waitingEnabled }}
+    {{- include "app.waitingRoomBackends" . | nindent 4 }}
+    {{- else }}
+    {{- include "app.frontendBackends" . | nindent 4 }}
+    {{- end }}
+{{- if and (not $legacyOwner) $waitingEnabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mak-app-waiting-route
+  namespace: {{ .Release.Namespace | default "default" }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   parentRefs:
     - name: my-gateway
       namespace: default
   hostnames:
     - "{{ .Values.hostname }}"
-  {{- if .Values.waitingRoom.enabled }}
   rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /waiting-room/socket.io
-      backendRefs:
-        - name: waiting-room-socket
-          namespace: {{ .Values.waitingRoom.namespace }}
-          port: 80
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /waiting-room
-      backendRefs:
-        - name: waiting-room-frontend
-          namespace: {{ .Values.waitingRoom.namespace }}
-          port: 80
-    - backendRefs:
-        - name: waiting-room-admission-gateway
-          namespace: {{ .Values.waitingRoom.namespace }}
-          port: 80
-  {{- else }}
-  rules:
-    {{- include "app.frontendBackends" . | nindent 4 }}
-  {{- end }}
+    {{- include "app.waitingRoomBackends" . | nindent 4 }}
+{{- end }}
 {{- if or .Values.waitingRoom.prepare .Values.waitingRoom.enabled }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -56,11 +90,24 @@ metadata:
   annotations:
     # A detached route never receives Gateway parent health conditions.
     argocd.argoproj.io/ignore-healthcheck: "true"
+    {{- if $legacyOwner }}
+    argocd.argoproj.io/sync-options: Prune=false
+    {{- end }}
 spec:
   rules:
     {{- include "app.frontendBackends" . | nindent 4 }}
 {{- end }}
+{{- end -}}
+
+{{- $ownsRoutes := .Values.components.frontend -}}
+{{- if hasKey .Values.components "routes" -}}
+{{- $ownsRoutes = .Values.components.routes -}}
+{{- end -}}
+{{- if $ownsRoutes -}}
+{{ include "app.frontendRoutes" . }}
 ---
+{{- end }}
+{{- if .Values.components.frontend }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -110,7 +157,13 @@ spec:
       trafficRouting:
         plugins:
           argoproj-labs/gatewayAPI:
+            {{- if and (hasKey .Values.components "routes") (or .Values.waitingRoom.prepare .Values.waitingRoom.enabled) }}
+            httpRoutes:
+              - name: mak-app-route
+              - name: bank-frontend-upstreams
+            {{- else }}
             httpRoute: {{ ternary "bank-frontend-upstreams" "mak-app-route" .Values.waitingRoom.enabled }}
+            {{- end }}
             namespace: {{ .Release.Namespace | default "default" }}
       steps:
         - setWeight: 10
