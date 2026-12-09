@@ -10,6 +10,7 @@ images:
   balancereader: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/balancereader_ecr:latest"
   ledgerwriter: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/ledgerwriter_ecr:latest"
   transactionhistory: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/transactionhistory_ecr:latest"
+  loadgen: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/loadgen_ecr:sha-e1c4bc2d8f23919aa17ac9d03d56528254838fd7"
 imageRevision: "initial"
 image:
   pullPolicy: Always
@@ -82,7 +83,6 @@ autoscaling:
 # Bank of Anthos Locust load generator.
 loadgen:
   enabled: false
-  image: "" # CI에서 빌드한 loadgen_ecr:sha-<commit> 전체 이미지 주소
   host: "https://vche.cloud"
   users: 5
   spawnRate: 1

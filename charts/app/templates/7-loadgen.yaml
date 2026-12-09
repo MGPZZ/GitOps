@@ -28,7 +28,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: loadgenerator
-          image: {{ required "loadgen.image must be set to the built loadgen_ecr image when loadgen.enabled=true" .Values.loadgen.image | quote }}
+          image: {{ .Values.images.loadgen | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
           env:
             - name: LOCUST_HOST
