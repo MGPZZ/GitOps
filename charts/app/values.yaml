@@ -10,7 +10,6 @@ images:
   balancereader: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/balancereader_ecr:latest"
   ledgerwriter: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/ledgerwriter_ecr:latest"
   transactionhistory: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/transactionhistory_ecr:latest"
-  loadgen: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/loadgen_ecr:v0.6.11"
 imageRevision: "initial"
 image:
   pullPolicy: Always
@@ -80,41 +79,20 @@ autoscaling:
     activationThreshold: "0.02"
     prometheus:
       serverAddress: "http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090"
-# 유한 시간 Bank of Anthos k6 Job. runId 변경이 재실행 키이며 기본값은 배포하지 않음.
+# Bank of Anthos Locust load generator.
 loadgen:
   enabled: false
-  image: "grafana/k6:0.54.0"
-  runId: ""
-  phase: "smoke"
-  scenarioName: "boa-long-cycle-v1"
-  scenarioVersion: "v1"
-  profile: "smoke"
-  timeScale: "1"
-  cycles: "1"
-  lowRps: "100"
-  normalRps: "300"
-  peakRps: "500"
-  spikeRps: "700"
-  recoveryRps: "100"
-  maxVUs: "2000"
-  paymentPercent: "50"
-  paymentAmount: "0.01"
-  authMode: "shared"
-  prometheusRemoteWriteEnabled: false
-  prometheusRemoteWriteUrl: "http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090/api/v1/write"
-  activeDeadlineSeconds: 90000
-  podAnnotations:
-    # karpenter.sh/do-not-disrupt: "true"
-  credentialsSecret:
-    name: "bank-loadgen-credentials"
-    usernameKey: "username"
-    passwordKey: "password"
-    recipientAccountKey: "recipient-account"
+  image: "" # CI에서 빌드한 loadgen_ecr:sha-<commit> 전체 이미지 주소
+  host: "https://vche.cloud"
+  users: 5
+  spawnRate: 1
+  logLevel: ERROR
+  queueWaitTimeoutSeconds: 120
   resources:
     requests:
-      cpu: 500m
+      cpu: 100m
       memory: 512Mi
     limits:
-      cpu: 2000m
-      memory: 2Gi
+      cpu: 250m
+      memory: 1Gi
 hostname: vche.cloud
