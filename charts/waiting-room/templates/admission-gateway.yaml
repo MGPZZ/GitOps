@@ -44,9 +44,15 @@ spec:
               value: {{ .Values.admission.recoveryMs | quote }}
             - name: TICKET_API_URL
               value: "http://waiting-room-ticket-api:8080"
+            - name: BACKEND_NAMESPACE
+              value: {{ .Values.backendNamespace | quote }}
+            - name: BACKEND_SERVICES
+              value: {{ keys .Values.backendQueue.ports | sortAlpha | join "," | quote }}
           ports:
             - containerPort: 8080
               name: http
+            - containerPort: 8087
+              name: backend
           readinessProbe:
             httpGet:
               path: /ready
@@ -66,6 +72,19 @@ spec:
     - name: http
       port: 80
       targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: waiting-room-backend-router
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: waiting-room-admission-gateway
+  ports:
+    - name: backend
+      port: 8087
+      targetPort: backend
 ---
 apiVersion: gateway.k8s.aws/v1beta1
 kind: TargetGroupConfiguration
@@ -121,4 +140,8 @@ spec:
               value: {{ $enabled | quote }}
             - name: FRONTEND_NAMESPACE
               value: {{ $.Values.frontendNamespace | quote }}
+            - name: BACKEND_NAMESPACE
+              value: {{ $.Values.backendNamespace | quote }}
+            - name: BACKEND_QUEUE_PORTS
+              value: {{ $.Values.backendQueue.ports | toJson | quote }}
 {{- end }}

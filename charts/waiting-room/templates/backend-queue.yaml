@@ -1,15 +1,11 @@
-{{- $targets := dict -}}
-{{- range $name, $config := .Values.backendQueue.ports -}}
-{{- $url := printf "http://%s.%s.svc.cluster.local:8080" $name $.Values.backendNamespace -}}
-{{- $_ := set $targets $name (dict "port" $config.port "url" $url "concurrency" $.Values.backendQueue.concurrency "maxQueued" $.Values.backendQueue.maxQueued "waitMs" $.Values.backendQueue.waitMs "requestMs" $config.requestMs) -}}
-{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: backend-queue
   namespace: {{ .Values.backendNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
-  replicas: {{ .Values.replicas.backendQueue }}
   selector:
     matchLabels:
       app: backend-queue
@@ -25,12 +21,15 @@ spec:
       containers:
         - name: backend-queue
           image: {{ .Values.images.backendQueue | quote }}
+          imagePullPolicy: Always
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           env:
             {{- include "waiting-room.redisEnv" . | nindent 12 }}
             - name: BACKEND_TARGETS
-              value: {{ $targets | toJson | quote }}
+              value: {{ include "waiting-room.backendTargets" . | quote }}
+            - name: BACKEND_WORKER_URL
+              value: {{ printf "http://queue-worker.%s.svc.cluster.local:8080" .Release.Namespace | quote }}
           ports:
             - containerPort: 8080
               name: http
@@ -44,13 +43,32 @@ kind: Service
 metadata:
   name: backend-queue
   namespace: {{ .Values.backendNamespace }}
+  labels:
+    app: backend-queue
 spec:
   selector:
     app: backend-queue
   ports:
+    - name: metrics
+      port: 8080
+      targetPort: http
     {{- range $name, $config := .Values.backendQueue.ports }}
     - name: http-{{ $config.port }}
       port: {{ $config.port }}
       targetPort: {{ $config.port }}
     {{- end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: backend-queue
+  namespace: {{ .Values.backendNamespace }}
+spec:
+  selector:
+    matchLabels:
+      app: backend-queue
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 5s
 

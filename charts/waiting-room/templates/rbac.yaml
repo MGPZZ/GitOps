@@ -1,15 +1,15 @@
-{{- range $component := list "admission-gateway" "admission-worker" }}
+{{- range $component := list "waiting-room-admission-gateway" "queue-worker" }}
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: waiting-room-{{ $component }}
+  name: {{ $component }}
   namespace: {{ $.Release.Namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: waiting-room-{{ $component }}
+  name: {{ $component }}
   namespace: {{ $.Values.frontendNamespace }}
 rules:
   - apiGroups: ["gateway.networking.k8s.io"]
@@ -20,25 +20,49 @@ rules:
     resources: ["endpointslices"]
     verbs:
       - list
-      {{- if eq $component "admission-gateway" }}
+      {{- if eq $component "waiting-room-admission-gateway" }}
       - watch
       {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: waiting-room-{{ $component }}
+  name: {{ $component }}
   namespace: {{ $.Values.frontendNamespace }}
 subjects:
   - kind: ServiceAccount
-    name: waiting-room-{{ $component }}
+    name: {{ $component }}
     namespace: {{ $.Release.Namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: waiting-room-{{ $component }}
+  name: {{ $component }}
 {{- end }}
 
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: waiting-room-backend-discovery
+  namespace: {{ .Values.backendNamespace }}
+rules:
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: waiting-room-backend-discovery
+  namespace: {{ .Values.backendNamespace }}
+subjects:
+  - kind: ServiceAccount
+    name: waiting-room-admission-gateway
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: waiting-room-backend-discovery
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -67,7 +91,24 @@ rules:
     resources: ["httproutes"]
     resourceNames: ["mak-app-route", "mak-app-waiting-route"]
     verbs: ["get"]
-{{- range $role, $namespace := dict "waiting-room-route-switch" "argocd" "waiting-room-route-read" .Values.frontendNamespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: waiting-room-backend-route
+  namespace: {{ .Values.backendNamespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames:
+      {{- range $name, $_ := .Values.backendQueue.ports }}
+      - {{ printf "%s-api" $name | quote }}
+      {{- end }}
+    verbs: ["get", "patch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["list"]
+{{- range $role, $namespace := dict "waiting-room-route-switch" "argocd" "waiting-room-route-read" .Values.frontendNamespace "waiting-room-backend-route" .Values.backendNamespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

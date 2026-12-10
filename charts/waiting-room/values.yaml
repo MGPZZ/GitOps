@@ -3,14 +3,14 @@ images:
   admissionGateway: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/waiting-room-admission-gateway:latest"
   socket: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/waiting-room-socket:latest"
   ticketApi: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/waiting-room-ticket-api:latest"
-  admissionWorker: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/waiting-room-admission-worker:latest"
+  queueWorker: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/waiting-room-admission-worker:latest"
   backendQueue: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/backend-queue:latest"
 replicas:
   frontend: 2
   admissionGateway: 2
   socket: 2
   ticketApi: 2
-  admissionWorker: 2
+  queueWorker: 2
   backendQueue: 2
 nodeSelector:
   role: waiting
@@ -50,9 +50,11 @@ resources:
   limits:
     memory: 256Mi
 backendQueue:
-  concurrency: 10
-  maxQueued: 20
-  waitMs: 200
+  slowResponseMs: 1500
+  queueDelayMs: 3000
+  maxReplicas: 8
+  cpuTargetUtilization: 85
+  memoryTargetUtilization: 85
   ports:
     userservice: {port: 8081, requestMs: 2000}
     contacts: {port: 8082, requestMs: 2000}

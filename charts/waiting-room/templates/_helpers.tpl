@@ -22,12 +22,23 @@
   value: {{ .Values.upstreamHttpRouteName | quote }}
 {{- end -}}
 
+{{- define "waiting-room.backendTargets" -}}
+{{- $targets := dict -}}
+{{- range $name, $config := .Values.backendQueue.ports -}}
+{{- $url := printf "http://%s.%s.svc.cluster.local:8080" $name $.Values.backendNamespace -}}
+{{- $_ := set $targets $name (dict "port" $config.port "url" $url "slowResponseMs" $.Values.backendQueue.slowResponseMs "queueDelayMs" $.Values.backendQueue.queueDelayMs "requestMs" $config.requestMs) -}}
+{{- end -}}
+{{- toJson $targets -}}
+{{- end -}}
+
 {{- define "waiting-room.routeSwitch" -}}
 const { readFileSync } = require("node:fs");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const enabled = process.env.WAITING_ROOM_ENABLED;
 const frontendNamespace = encodeURIComponent(process.env.FRONTEND_NAMESPACE);
+const backendNamespace = encodeURIComponent(process.env.BACKEND_NAMESPACE);
+const backendPorts = JSON.parse(process.env.BACKEND_QUEUE_PORTS);
 const appPath = "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications/route-author";
 const routePath = "/apis/gateway.networking.k8s.io/v1/namespaces/" + frontendNamespace + "/httproutes/";
 const tokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token";
@@ -47,7 +58,44 @@ async function request(method, path, patch) {
   return response.json();
 }
 
+async function switchBackendRoutes() {
+  const enabling = enabled === "true";
+  const aliases = await Promise.all(Object.entries(backendPorts).map(async ([name, config]) => {
+    const alias = name + "-api";
+    const path = "/api/v1/namespaces/" + backendNamespace + "/services/" + alias;
+    const service = await request("GET", path);
+    if (!service && !enabling) return null;
+    if (service?.metadata.labels?.["app.kubernetes.io/component"] !== "bank-api-alias" ||
+        service.spec.ports.length !== 1 || service.spec.ports[0].port !== 8080) {
+      throw new Error("Missing or invalid bank API alias " + alias);
+    }
+    const app = enabling ? "backend-queue" : name;
+    const targetPort = enabling ? config.port : 8080;
+    if (service.spec.selector?.app !== app || service.spec.ports[0].targetPort !== targetPort) {
+      await request("PATCH", path, [
+        { op: "test", path: "/metadata/resourceVersion", value: service.metadata.resourceVersion },
+        { op: "replace", path: "/spec/selector/app", value: app },
+        { op: "replace", path: "/spec/ports/0/targetPort", value: targetPort },
+      ]);
+    }
+    return { alias, targetPort };
+  }));
+  const endpointPath = "/apis/discovery.k8s.io/v1/namespaces/" + backendNamespace + "/endpointslices?labelSelector=";
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const settled = await Promise.all(aliases.filter(Boolean).map(async ({ alias, targetPort }) => {
+      const endpoints = await request("GET", endpointPath + encodeURIComponent("kubernetes.io/service-name=" + alias));
+      const readySlices = endpoints.items.filter(slice => slice.endpoints.some(endpoint => endpoint.conditions?.ready));
+      return (!enabling || readySlices.length > 0) &&
+        readySlices.every(slice => slice.ports.some(port => port.port === targetPort));
+    }));
+    if (settled.every(Boolean)) return;
+    await delay(1000);
+  }
+  throw new Error("Bank API EndpointSlices did not switch to the expected ports.");
+}
+
 async function switchRoute() {
+  await switchBackendRoutes();
   const app = await request("GET", appPath);
   if (!app) {
     if (enabled === "false") return;

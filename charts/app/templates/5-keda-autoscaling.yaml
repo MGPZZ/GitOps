@@ -57,3 +57,86 @@ spec:
 ---
 {{- end }}
 {{- end }}
+
+{{- if .Values.components.waitingScaling }}
+{{- if .Values.cpuScaling.enabled }}
+{{- $targets := dict
+    "waiting-room-admission-gateway" .Values.replicas.admissionGateway
+    "waiting-room-ticket-api" .Values.replicas.ticketApi
+    "waiting-room-frontend" .Values.replicas.frontend
+    "queue-worker" .Values.replicas.queueWorker }}
+{{- range $name, $minReplicas := $targets }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  scaleTargetRef:
+    name: {{ $name }}
+  minReplicaCount: {{ $minReplicas }}
+  maxReplicaCount: {{ $.Values.cpuScaling.maxReplicas }}
+  pollingInterval: 15
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ $.Values.socketScaling.prometheusAddress | default $.Values.prometheusAddress | quote }}
+        query: |
+          sum(rate(container_cpu_usage_seconds_total{namespace="{{ $.Release.Namespace }}", pod=~"{{ $name }}-.*", container="{{ $name }}"}[2m]))
+        threshold: {{ $.Values.cpuScaling.cpuAverageCores | quote }}
+        ignoreNullValues: "false"
+{{- end }}
+{{- end }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: backend-queue
+  namespace: {{ .Values.backendNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  scaleTargetRef:
+    name: backend-queue
+  minReplicaCount: {{ .Values.replicas.backendQueue }}
+  maxReplicaCount: {{ .Values.backendQueue.maxReplicas }}
+  pollingInterval: 5
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          tolerance: "0"
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 60
+  triggers:
+    - type: prometheus
+      name: cpu-request-utilization
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.prometheusAddress | quote }}
+        threshold: {{ divf .Values.backendQueue.cpuTargetUtilization 100 | quote }}
+        ignoreNullValues: "false"
+        query: |
+          sum(
+            max by (pod) (rate(container_cpu_usage_seconds_total{namespace="{{ .Values.backendNamespace }}", pod=~"backend-queue-.*", container="backend-queue"}[2m]))
+            / max by (pod) (kube_pod_container_resource_requests{namespace="{{ .Values.backendNamespace }}", pod=~"backend-queue-.*", container="backend-queue", resource="cpu", unit="core"})
+          )
+    - type: prometheus
+      name: memory-request-utilization
+      metricType: Value
+      metadata:
+        serverAddress: {{ .Values.prometheusAddress | quote }}
+        threshold: {{ divf .Values.backendQueue.memoryTargetUtilization 100 | quote }}
+        ignoreNullValues: "false"
+        query: |
+          max(
+            max by (pod) (container_memory_working_set_bytes{namespace="{{ .Values.backendNamespace }}", pod=~"backend-queue-.*", container="backend-queue"})
+            / max by (pod) (kube_pod_container_resource_requests{namespace="{{ .Values.backendNamespace }}", pod=~"backend-queue-.*", container="backend-queue", resource="memory", unit="byte"})
+          )
+{{- end }}

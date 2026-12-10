@@ -293,9 +293,7 @@ spec:
         app: ledgerwriter
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
-        {{- if .Values.backendQueue.enabled }}
         checksum/service-api-config: {{ include "app.serviceApiAddresses" . | sha256sum }}
-        {{- end }}
     spec:
       terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
@@ -466,4 +464,23 @@ spec:
       targetPort: 8080
   selector:
     app: transactionhistory
+{{- range $service := list "userservice" "contacts" "balancereader" "ledgerwriter" "transactionhistory" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $service }}-api
+  namespace: {{ $.Release.Namespace | default "default" }}
+  labels:
+    app.kubernetes.io/component: bank-api-alias
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ $service }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+{{- end }}
 {{- end -}}
