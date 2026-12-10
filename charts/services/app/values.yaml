@@ -3,7 +3,7 @@ replicaCount: 2
 priorityClassName: service-critical
 nodeSelector:
   role: worker
-ecrRegistry: "564928162046.dkr.ecr.ap-northeast-2.amazonaws.com"
+ecrRegistry: ""
 images:
   frontend: "frontend_ecr:latest"
   userservice: "userservice_ecr:latest"
@@ -118,4 +118,4 @@ loadgen:
     limits:
       cpu: 2000m
       memory: 2Gi
-hostname: vche.cloud
+hostname: ""

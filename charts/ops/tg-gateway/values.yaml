@@ -3,7 +3,7 @@ priorityClassName: support-workload
 nodeSelector:
   role: management
 image:
-  repository: 564928162046.dkr.ecr.ap-northeast-2.amazonaws.com/tg-gateway
+  repository: ""
   pullPolicy: Always
   tag: "v1.1.0-stable"
 service:
@@ -15,7 +15,7 @@ env:
   targetBranch: "main"
   valuesFilePath: "environments/dev/app-resources.yaml"
   telegramUpdateMode: "webhook"
-  telegramWebhookUrl: "https://alarm.vche.cloud"
+  telegramWebhookUrl: ""
   finopsUrl: "http://finops-analyzer.finops.svc.cluster.local:8000"
 # 텔레그램 봇 토큰/챗ID, GitHub PAT는 여기에 평문으로 넣지 않습니다.
 # 아래 둘 중 하나를 사용하세요:

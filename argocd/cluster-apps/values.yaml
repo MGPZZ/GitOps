@@ -2,10 +2,10 @@ env: "dev"
 repoURL: "https://github.com/MGPZZ/GitOps.git"
 targetRevision: "main"
 
-awsAccountId: "564928162046"
+awsAccountId: ""
 region: "ap-northeast-2"
-ecrRegistry: "564928162046.dkr.ecr.ap-northeast-2.amazonaws.com"
-domain: "vche.cloud"
+ecrRegistry: ""
+domain: ""
 clusterName: "side-project-eks"
 
 secretsManagerPrefix: "side-project"
@@ -13,8 +13,8 @@ ssmPrefix: "/dev"
 appResourcesFile: ""
 
 buckets:
-  cnpgBackup: "side-project-cnpg-backup-564928162046"
-  thanosMetrics: "side-project-thanos-metrics-564928162046"
+  cnpgBackup: ""
+  thanosMetrics: ""
 
 irsa:
   cnpgRoleArn: ""

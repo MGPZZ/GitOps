@@ -4,7 +4,7 @@ nodeSelector:
   role: management
 
 image:
-  repository: 564928162046.dkr.ecr.ap-northeast-2.amazonaws.com/krr-analyzer
+  repository: ""
   pullPolicy: IfNotPresent
   tag: "v0.1.36"
 

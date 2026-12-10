@@ -1,9 +1,9 @@
 gatewayName: "my-gateway"
 gatewayNamespace: "default"
-domain: "vche.cloud"
+domain: ""
 
 thanos:
-  bucket: "side-project-thanos-metrics-564928162046"
+  bucket: ""
   region: "ap-northeast-2"
 
 httpRoutes:

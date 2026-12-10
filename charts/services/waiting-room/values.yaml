@@ -1,4 +1,4 @@
-ecrRegistry: "564928162046.dkr.ecr.ap-northeast-2.amazonaws.com"
+ecrRegistry: ""
 images:
   frontend: "waiting-room-frontend:latest"
   admissionGateway: "waiting-room-admission-gateway:latest"

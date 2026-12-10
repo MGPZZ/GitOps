@@ -1,12 +1,14 @@
-domain: "test.vche.cloud"
+# dev 클러스터 설정 위에 KRR 검증/부하 테스트 클러스터의 차이점만 오버라이드합니다.
+# domain 및 검증용 irsa 값은 배포 시 Terraform dev/07-test-eks 출력 또는 valuesObject로 주입합니다.
+domain: ""
 clusterName: "side-project-dev-test-eks"
 
 ssmPrefix: "/dev-test"
 appResourcesFile: "environments/dev/test/app-resources.yaml"
 
 irsa:
-  cnpgRoleArn: "arn:aws:iam::564928162046:role/side-project-dev-test-cnpg-s3-role"
-  thanosRoleArn: "arn:aws:iam::564928162046:role/side-project-dev-test-thanos-s3-role"
+  cnpgRoleArn: ""
+  thanosRoleArn: ""
   natControllerRoleArn: ""
 
 features:
