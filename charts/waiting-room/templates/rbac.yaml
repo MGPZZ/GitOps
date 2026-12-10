@@ -16,11 +16,13 @@ rules:
     resources: ["httproutes"]
     resourceNames: [{{ $.Values.upstreamHttpRouteName | quote }}]
     verbs: ["get"]
-  {{- if eq $component "admission-worker" }}
   - apiGroups: ["discovery.k8s.io"]
     resources: ["endpointslices"]
-    verbs: ["list"]
-  {{- end }}
+    verbs:
+      - list
+      {{- if eq $component "admission-gateway" }}
+      - watch
+      {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

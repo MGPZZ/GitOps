@@ -32,10 +32,16 @@ spec:
       containers:
         - name: waiting-room-admission-gateway
           image: {{ .Values.images.admissionGateway | quote }}
+          imagePullPolicy: Always
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           env:
+            {{- include "waiting-room.redisEnv" . | nindent 12 }}
             {{- include "waiting-room.upstreamEnv" . | nindent 12 }}
+            - name: ADMISSION_SLOW_RESPONSE_MS
+              value: {{ .Values.admission.slowResponseMs | quote }}
+            - name: ADMISSION_RECOVERY_MS
+              value: {{ .Values.admission.recoveryMs | quote }}
             - name: TICKET_API_URL
               value: "http://waiting-room-ticket-api:8080"
           ports:

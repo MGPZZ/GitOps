@@ -31,8 +31,10 @@ frontendStableService: mak-app-active
 frontendCanaryService: mak-app-preview
 frontendServicePort: 80
 upstreamHttpRouteName: bank-frontend-upstreams
-sessionsPerPod: 30
 prometheusAddress: http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+admission:
+  slowResponseMs: 1500
+  recoveryMs: 5000
 cpuScaling:
   enabled: true
   maxReplicas: 8

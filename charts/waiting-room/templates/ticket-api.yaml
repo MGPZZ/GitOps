@@ -14,6 +14,8 @@ spec:
     metadata:
       labels:
         app: waiting-room-ticket-api
+      annotations:
+        waiting-room/admission-policy: response-latency
     spec:
       priorityClassName: {{ .Values.priorityClassName | quote }}
       nodeSelector:
@@ -32,6 +34,7 @@ spec:
       containers:
         - name: waiting-room-ticket-api
           image: {{ .Values.images.ticketApi | quote }}
+          imagePullPolicy: Always
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           env:

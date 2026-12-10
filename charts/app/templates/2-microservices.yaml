@@ -15,6 +15,7 @@ spec:
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -29,6 +30,14 @@ spec:
 {{ toYaml .Values.resources.userservice.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: PORT
               value: "8080"
@@ -102,6 +111,7 @@ spec:
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -116,6 +126,14 @@ spec:
 {{ toYaml .Values.resources.contacts.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: PORT
               value: "8080"
@@ -183,6 +201,7 @@ spec:
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -197,6 +216,14 @@ spec:
 {{ toYaml .Values.resources.balancereader.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: VERSION      
               value: "v0.6.10"
@@ -270,6 +297,7 @@ spec:
         checksum/service-api-config: {{ include "app.serviceApiAddresses" . | sha256sum }}
         {{- end }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -284,6 +312,14 @@ spec:
 {{ toYaml .Values.resources.ledgerwriter.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: VERSION      
               value: "v0.6.10"
@@ -355,6 +391,7 @@ spec:
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -369,6 +406,14 @@ spec:
 {{ toYaml .Values.resources.transactionhistory.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: VERSION      
               value: "v0.6.10"

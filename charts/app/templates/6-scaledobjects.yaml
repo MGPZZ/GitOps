@@ -20,6 +20,8 @@ spec:
   advanced:
     horizontalPodAutoscalerConfig:
       behavior:
+        scaleUp:
+          tolerance: "0"
         scaleDown:
           stabilizationWindowSeconds: {{ .Values.autoscaling.frontend.scaleDown.stabilizationWindowSeconds }}
           policies:
@@ -27,17 +29,32 @@ spec:
               value: 1
               periodSeconds: {{ .Values.autoscaling.frontend.scaleDown.periodSeconds }}
   triggers:
-    # KRR이 requests.cpu를 줄여도 KEDA와 충돌하지 않도록
-    # requests 대비 비율(%)이나 미배포 Chronos 대신 절대 CPU 코어 사용량 기준으로 스케일링합니다.
+    # AverageValue compares the sum of pod CPU usage/request ratios per replica.
     - type: prometheus
-      name: cpu-core-usage
+      name: cpu-request-utilization
       metricType: AverageValue
       metadata:
         serverAddress: {{ .Values.autoscaling.frontend.prometheus.serverAddress | quote }}
-        threshold: {{ .Values.autoscaling.frontend.cpuAverageCores | quote }}
+        threshold: {{ divf .Values.autoscaling.frontend.cpuTargetUtilization 100 | quote }}
         activationThreshold: {{ .Values.autoscaling.frontend.activationThreshold | default "0.02" | quote }}
         ignoreNullValues: "false"
         query: |
-          sum(rate(container_cpu_usage_seconds_total{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container"}[2m]))
+          sum(
+            max by (pod) (rate(container_cpu_usage_seconds_total{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container"}[2m]))
+            / max by (pod) (kube_pod_container_resource_requests{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container", resource="cpu", unit="core"})
+          )
+    - type: prometheus
+      name: memory-request-utilization
+      metricType: Value
+      metadata:
+        serverAddress: {{ .Values.autoscaling.frontend.prometheus.serverAddress | quote }}
+        threshold: {{ divf .Values.autoscaling.frontend.memoryTargetUtilization 100 | quote }}
+        activationThreshold: {{ .Values.autoscaling.frontend.activationThreshold | default "0.02" | quote }}
+        ignoreNullValues: "false"
+        query: |
+          max(
+            max by (pod) (container_memory_working_set_bytes{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container"})
+            / max by (pod) (kube_pod_container_resource_requests{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container", resource="memory", unit="byte"})
+          )
 ---
 {{- end }}
