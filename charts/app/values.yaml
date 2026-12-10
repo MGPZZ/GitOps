@@ -83,7 +83,7 @@ autoscaling:
       serverAddress: "http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090"
 # loadgenerator 사용 할 때는 enabled: true  /  사용하지 않는다면 enalbed:false
 loadgen:
-  enabled: false
+  enabled: true
   host: "https://vche.cloud"
   users: 1000
   spawnRate: 1
