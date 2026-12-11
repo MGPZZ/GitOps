@@ -17,8 +17,8 @@ spec:
     helm:
       valuesObject:
         priorityClassName: {{ .Values.priorityClasses.observability }}
-        targets: {{ .Values.natProbeTargets | toJson | fromJson }}
-        recoveryTargets: {{ .Values.natRecoveryTargets | toJson | fromJson }}
+        targets: {{ .Values.natProbeTargets | toJson }}
+        recoveryTargets: {{ .Values.natRecoveryTargets | toJson }}
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
