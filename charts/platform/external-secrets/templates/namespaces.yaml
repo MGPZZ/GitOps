@@ -16,3 +16,12 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
 {{- end }}
+{{- if .Values.features.enableCloudflareTunnel }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloudflare
+  annotations:
+    helm.sh/resource-policy: keep
+{{- end }}

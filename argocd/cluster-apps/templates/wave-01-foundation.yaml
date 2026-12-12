@@ -26,6 +26,7 @@ spec:
           enableKrr: {{ .Values.features.krrAnalyzer }}
           enableTgGateway: {{ .Values.features.tgGateway }}
           enableWaitingRoom: {{ .Values.features.waitingRoom }}
+          enableCloudflareTunnel: {{ .Values.features.cloudflareTunnel }}
   destination:
     server: https://kubernetes.default.svc
     namespace: external-secrets
@@ -82,10 +83,13 @@ spec:
     helm:
       valuesObject:
         domain: {{ .Values.domain }}
+        exposeOpsViaPublicAlb: {{ not .Values.features.cloudflareTunnel }}
+        enableTgGateway: {{ .Values.features.tgGateway }}
         thanos:
           bucket: {{ .Values.buckets.thanosMetrics }}
           region: {{ .Values.region }}
         prometheusAuth:
+          enabled: {{ not .Values.features.cloudflareTunnel }}
           priorityClassName: {{ .Values.priorityClasses.supportWorkload }}
   destination:
     server: https://kubernetes.default.svc
@@ -122,3 +126,33 @@ spec:
       selfHeal: true
     syncOptions:
       - ServerSideApply=true
+{{- if .Values.features.cloudflareTunnel }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudflared
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/platform/cloudflared
+    helm:
+      valuesObject:
+        priorityClassName: {{ .Values.priorityClasses.serviceCritical }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloudflare
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

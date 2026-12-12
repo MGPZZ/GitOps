@@ -1,0 +1,21 @@
+replicas: 2
+priorityClassName: "service-critical"
+
+image:
+  repository: cloudflare/cloudflared
+  tag: "2026.12.0"
+  pullPolicy: IfNotPresent
+
+secretName: "cloudflare-tunnel-token"
+secretKey: "token"
+
+nodeSelector:
+  role: management
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi

@@ -35,6 +35,7 @@ features:
   tgGateway: false
   locust: false
   krrDemoSeed: false
+  cloudflareTunnel: false
 
 krrDemoSeedImage: ""
 natProbeTargets:

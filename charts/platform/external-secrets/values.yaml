@@ -11,6 +11,7 @@ features:
   enableKrr: true
   enableTgGateway: false
   enableWaitingRoom: false
+  enableCloudflareTunnel: false
 
 namespaces:
   - frontend

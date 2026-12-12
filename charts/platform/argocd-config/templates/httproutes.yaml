@@ -1,4 +1,11 @@
 {{- range .Values.httpRoutes }}
+{{- $include := true -}}
+{{- if eq .category "ops" -}}
+  {{- $include = $.Values.exposeOpsViaPublicAlb -}}
+{{- else if eq .category "webhook" -}}
+  {{- $include = $.Values.enableTgGateway -}}
+{{- end -}}
+{{- if $include }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -17,7 +24,15 @@ spec:
         - name: {{ .serviceName }}
           port: {{ .port }}
 {{- end }}
+{{- end }}
 {{- range .Values.httpRoutes }}
+{{- $include := true -}}
+{{- if eq .category "ops" -}}
+  {{- $include = $.Values.exposeOpsViaPublicAlb -}}
+{{- else if eq .category "webhook" -}}
+  {{- $include = $.Values.enableTgGateway -}}
+{{- end -}}
+{{- if $include }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -37,4 +52,5 @@ spec:
           requestRedirect:
             scheme: https
             statusCode: 301
+{{- end }}
 {{- end }}

@@ -36,3 +36,4 @@ features:
   tgGateway: false
   locust: false
   krrDemoSeed: false
+  cloudflareTunnel: false

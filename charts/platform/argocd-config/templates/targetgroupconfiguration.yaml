@@ -1,4 +1,11 @@
 {{- range .Values.httpRoutes }}
+{{- $include := true -}}
+{{- if eq .category "ops" -}}
+  {{- $include = $.Values.exposeOpsViaPublicAlb -}}
+{{- else if eq .category "webhook" -}}
+  {{- $include = $.Values.enableTgGateway -}}
+{{- end -}}
+{{- if $include }}
 ---
 apiVersion: gateway.k8s.aws/v1beta1
 kind: TargetGroupConfiguration
@@ -20,4 +27,5 @@ spec:
       matcher:
         httpCode: {{ .successCodes | quote }}
     {{- end }}
+{{- end }}
 {{- end }}
