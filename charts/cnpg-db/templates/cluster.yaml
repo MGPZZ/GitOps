@@ -81,10 +81,8 @@ spec:
   # =========================================
   # EKS에 미리 생성해둔 DB 전용 노드(eks-db-node)에만 DB가 생성되도록 설정합니다.
   affinity:
-    enablePodAntiAffinity: true
-    podAntiAffinityType: required
-    topologyKey: kubernetes.io/hostname
-    # 네임스페이스가 다른 서비스 DB와 KRR DB도 서로 다른 노드에 배치
+    # 서비스 DB와 KRR DB 인스턴스를 분리하고 같은 클러스터의 Pooler는 허용합니다.
+    enablePodAntiAffinity: false
     additionalPodAntiAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
         - topologyKey: kubernetes.io/hostname
@@ -98,6 +96,10 @@ spec:
                 values:
                   - side-project-db
                   - krr-data-db
+              - key: cnpg.io/podRole
+                operator: NotIn
+                values:
+                  - pooler
     nodeSelector:
       role: db
       db-workload: bank
@@ -115,6 +117,11 @@ spec:
       labelSelector:
         matchLabels:
           cnpg.io/cluster: side-project-db
+        matchExpressions:
+          - key: cnpg.io/podRole
+            operator: NotIn
+            values:
+              - pooler
 
   # =========================================
   # 스토리지(디스크) 설정

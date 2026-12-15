@@ -42,6 +42,11 @@ resources:
 service:
   type: ClusterIP
   port: 80
+database:
+  directHost: side-project-db-rw.backend.svc.cluster.local
+  poolerHost: side-project-db-pooler-rw.backend.svc.cluster.local
+  # cnpg-db Application의 Pooler가 준비된 뒤 backend Application을 동기화합니다.
+  usePooler: true
 secrets:
   # JWT 키 본문은 이 Chart에 넣지 않습니다. Secret은 배포 전에 별도로 생성해야 합니다.
   # Secret에는 jwtRS256.key와 jwtRS256.key.pub가 있어야 합니다.

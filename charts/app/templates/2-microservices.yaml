@@ -57,7 +57,7 @@ spec:
                   name: side-project-db-app
                   key: password
             - name: ACCOUNTS_DB_URI
-              value: "postgresql://$(DB_USER):$(DB_PASSWORD)@side-project-db-rw.backend.svc.cluster.local:5432/app"
+              value: {{ printf "postgresql://$(DB_USER):$(DB_PASSWORD)@%s:5432/app" (include "app.databaseHost" .) | quote }}
             # ============================
           envFrom:
             - configMapRef:
@@ -149,7 +149,7 @@ spec:
                   name: side-project-db-app
                   key: password
             - name: ACCOUNTS_DB_URI
-              value: "postgresql://$(DB_USER):$(DB_PASSWORD)@side-project-db-rw.backend.svc.cluster.local:5432/app"
+              value: {{ printf "postgresql://$(DB_USER):$(DB_PASSWORD)@%s:5432/app" (include "app.databaseHost" .) | quote }}
             # ============================
           envFrom:
             - configMapRef:
@@ -231,7 +231,7 @@ spec:
               value: "8080"
             # === 이 부분을 추가해 주세요 ===
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:postgresql://side-project-db-rw.backend.svc.cluster.local:5432/app"
+              value: {{ include "app.ledgerJdbcUrl" . | quote }}
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -325,7 +325,7 @@ spec:
               value: "8080"       
             # === 이 부분을 추가해 주세요 ===
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:postgresql://side-project-db-rw.backend.svc.cluster.local:5432/app"
+              value: {{ include "app.ledgerJdbcUrl" . | quote }}
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -419,7 +419,7 @@ spec:
               value: "8080"
             # === 이 부분을 추가해 주세요 ===
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:postgresql://side-project-db-rw.backend.svc.cluster.local:5432/app"
+              value: {{ include "app.ledgerJdbcUrl" . | quote }}
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
