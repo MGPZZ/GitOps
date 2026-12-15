@@ -3,8 +3,6 @@ kind: Deployment
 metadata:
   name: backend-queue
   namespace: {{ .Values.backendNamespace }}
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   selector:
     matchLabels:

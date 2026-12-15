@@ -72,6 +72,8 @@ kind: ScaledObject
 metadata:
   name: {{ $name }}
   namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   scaleTargetRef:
     name: {{ $name }}
@@ -96,7 +98,7 @@ metadata:
   name: backend-queue
   namespace: {{ .Values.backendNamespace }}
   annotations:
-    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   scaleTargetRef:
     name: backend-queue

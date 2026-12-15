@@ -219,8 +219,6 @@ spec:
               value: "true"
             - name: LOG_LEVEL
               value: "info"
-            - name: ENABLE_WAITING_ROOM
-              value: "false"
 
             # === 외부 CNPG 데이터베이스 연동 계정 주입 ===
             # - name: DB_HOST

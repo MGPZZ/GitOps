@@ -105,7 +105,7 @@ spec:
       healthCheckPath: "/ready"
       healthCheckProtocol: HTTP
 
-{{- range $hook, $enabled := dict "PostSync" "true" "PreDelete" "false" }}
+{{- range $hook, $enabled := dict "Sync" "true" "PreDelete" "false" }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -114,6 +114,9 @@ metadata:
   namespace: {{ $.Release.Namespace }}
   annotations:
     argocd.argoproj.io/hook: {{ $hook | quote }}
+    {{- if eq $hook "Sync" }}
+    argocd.argoproj.io/sync-wave: "1"
+    {{- end }}
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
 spec:
   activeDeadlineSeconds: 300
