@@ -51,7 +51,11 @@ resources:
     memory: 256Mi
 backendQueue:
   slowResponseMs: 1500
-  queueDelayMs: 3000
+  # Adaptive concurrency per backend service, shared by all queue pods through Valkey.
+  initialLimit: 10
+  minLimit: 1
+  maxLimit: 200
+  maxWaitMs: 1500
   maxReplicas: 8
   cpuTargetUtilization: 85
   memoryTargetUtilization: 85
