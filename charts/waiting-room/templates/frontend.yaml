@@ -29,8 +29,13 @@ spec:
             matchLabels:
               app: waiting-room-frontend
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
       containers:
         - name: waiting-room-frontend
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           image: {{ .Values.images.frontend | quote }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}

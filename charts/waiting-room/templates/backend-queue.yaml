@@ -15,9 +15,16 @@ spec:
       priorityClassName: {{ .Values.priorityClassName | quote }}
       nodeSelector:
         {{- toYaml .Values.backendQueueNodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
       containers:
         - name: backend-queue
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           image: {{ .Values.images.backendQueue | quote }}
           imagePullPolicy: Always
           resources:

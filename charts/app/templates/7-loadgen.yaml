@@ -1,24 +1,52 @@
 {{- if and .Values.components.frontend .Values.loadgen.enabled }}
-apiVersion: apps/v1
-kind: Deployment
+{{- /* Locust distributed mode: one master splits loadgen.users across a fixed worker count.
+       Workers are sized once at deploy time, never autoscaled, so every run applies the same load. */}}
+{{- $lg := .Values.loadgen }}
+{{- $workers := div (add $lg.users (sub $lg.usersPerWorker 1)) $lg.usersPerWorker }}
+apiVersion: v1
+kind: Service
 metadata:
   name: loadgenerator
   namespace: {{ .Release.Namespace }}
 spec:
-  replicas: 1
+  clusterIP: None
+  selector:
+    app: loadgenerator
+    locust-role: master
+  ports:
+    - name: locust
+      port: 5557
+---
+{{- range $role := list "master" "worker" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ ternary "loadgenerator" "loadgenerator-worker" (eq $role "master") }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  replicas: {{ ternary 1 $workers (eq $role "master") }}
   strategy:
     type: Recreate
   selector:
     matchLabels:
       app: loadgenerator
+      locust-role: {{ $role }}
   template:
     metadata:
       labels:
         app: loadgenerator
+        locust-role: {{ $role }}
+      annotations:
+        # Karpenter consolidation must not restart a running test.
+        karpenter.sh/do-not-disrupt: "true"
     spec:
       automountServiceAccountToken: false
-      {{- with .Values.nodeSelector }}
+      {{- with $lg.nodeSelector }}
       nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $lg.tolerations }}
+      tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       securityContext:
@@ -28,21 +56,39 @@ spec:
         fsGroup: 1000
       containers:
         - name: loadgenerator
-          image: {{ .Values.images.loadgen | quote }}
-          imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
+          image: {{ $.Values.images.loadgen | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy | default "Always" }}
+          {{- if eq $role "master" }}
+          command: ["locust", "--headless", "--csv", "/results/locust", "--master"]
+          {{- else }}
+          command: ["locust", "--worker"]
+          {{- end }}
           env:
             - name: LOCUST_HOST
-              value: {{ .Values.loadgen.host | quote }}
-            - name: LOCUST_USERS
-              value: {{ .Values.loadgen.users | quote }}
-            - name: LOCUST_SPAWN_RATE
-              value: {{ .Values.loadgen.spawnRate | quote }}
+              value: {{ $lg.host | quote }}
             - name: LOCUST_LOGLEVEL
-              value: {{ .Values.loadgen.logLevel | quote }}
+              value: {{ $lg.logLevel | quote }}
             - name: QUEUE_WAIT_TIMEOUT_SECONDS
-              value: {{ .Values.loadgen.queueWaitTimeoutSeconds | quote }}
+              value: {{ $lg.queueWaitTimeoutSeconds | quote }}
+            {{- if eq $role "master" }}
+            - name: LOCUST_USERS
+              value: {{ $lg.users | quote }}
+            - name: LOCUST_SPAWN_RATE
+              value: {{ $lg.spawnRate | quote }}
+            # The master waits for every worker before spawning users.
+            - name: LOCUST_EXPECT_WORKERS
+              value: {{ $workers | quote }}
+            {{- else }}
+            - name: LOCUST_MASTER_NODE_HOST
+              value: loadgenerator
+            {{- end }}
+          {{- if eq $role "master" }}
+          ports:
+            - name: locust
+              containerPort: 5557
+          {{- end }}
           resources:
-            {{- toYaml .Values.loadgen.resources | nindent 12 }}
+            {{- toYaml (index $lg.resources $role) | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -53,4 +99,6 @@ spec:
       volumes:
         - name: results
           emptyDir: {}
+---
+{{- end }}
 {{- end }}

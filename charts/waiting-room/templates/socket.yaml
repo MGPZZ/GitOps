@@ -29,8 +29,13 @@ spec:
             matchLabels:
               app: waiting-room-socket
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
       containers:
         - name: waiting-room-socket
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           image: {{ .Values.images.socket | quote }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}

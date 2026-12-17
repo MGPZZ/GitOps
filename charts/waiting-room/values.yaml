@@ -20,7 +20,7 @@ tolerations:
     value: waiting
     effect: NoSchedule
 backendQueueNodeSelector:
-  role: worker
+  role: waiting
 priorityClassName: service-critical
 valkey:
   host: ""

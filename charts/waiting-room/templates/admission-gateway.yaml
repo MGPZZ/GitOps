@@ -29,8 +29,13 @@ spec:
             matchLabels:
               app: waiting-room-admission-gateway
       serviceAccountName: waiting-room-admission-gateway
+      terminationGracePeriodSeconds: 60
       containers:
         - name: waiting-room-admission-gateway
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           image: {{ .Values.images.admissionGateway | quote }}
           imagePullPolicy: Always
           resources:

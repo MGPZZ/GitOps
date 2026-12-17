@@ -52,7 +52,6 @@ secrets:
   # Secret에는 jwtRS256.key와 jwtRS256.key.pub가 있어야 합니다.
   existingSecret: "jwt-key"
 waitingRoom:
-  prepare: false
   enabled: false
   namespace: waiting-room
 components:
@@ -90,15 +89,32 @@ autoscaling:
 loadgen:
   enabled: false
   host: "https://vche.cloud"
+  # 전체 가상 유저 수. worker 수 = ceil(users / usersPerWorker), 배포 때 한 번 정해진다.
   users: 1000
+  usersPerWorker: 500
+  # 초당 생성 유저 수(전체 합). 10000명이면 1/s로는 약 2.8시간이 걸린다.
   spawnRate: 1
   logLevel: ERROR
   queueWaitTimeoutSeconds: 120
+  # 테스트 대상 앱과 노드를 나누려고 Karpenter loadgen NodePool에만 뜬다.
+  nodeSelector:
+    role: loadgen
+  tolerations:
+    - key: dedicated
+      value: loadgen
+      effect: NoSchedule
+  # 메모리는 request=limit으로 노드 메모리를 넘겨 쓰지 않는다. CPU limit은 쓰로틀링으로 측정이 왜곡돼 두지 않는다.
   resources:
-    requests:
-      cpu: 100m
-      memory: 512Mi
-    limits:
-      cpu: 250m
-      memory: 1Gi
+    master:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 512Mi
+    worker:
+      requests:
+        cpu: 500m
+        memory: 768Mi
+      limits:
+        memory: 768Mi
 hostname: vche.cloud

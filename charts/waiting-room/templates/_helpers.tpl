@@ -39,7 +39,7 @@ const enabled = process.env.WAITING_ROOM_ENABLED;
 const frontendNamespace = encodeURIComponent(process.env.FRONTEND_NAMESPACE);
 const backendNamespace = encodeURIComponent(process.env.BACKEND_NAMESPACE);
 const backendPorts = JSON.parse(process.env.BACKEND_QUEUE_PORTS);
-const appPath = "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications/route-author";
+const appsPath = "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications/";
 const routePath = "/apis/gateway.networking.k8s.io/v1/namespaces/" + frontendNamespace + "/httproutes/";
 const tokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token";
 const authorization = "Bearer " + readFileSync(tokenPath, "utf8").trim();
@@ -94,12 +94,14 @@ async function switchBackendRoutes() {
   throw new Error("Bank API EndpointSlices did not switch to the expected ports.");
 }
 
-async function switchRoute() {
-  await switchBackendRoutes();
+// route-author swaps the Gateway routes; frontend points the Rollout's canary weights
+// at bank-frontend-upstreams, which this stack's Terraform creates before the hook runs.
+async function setWaitingRoom(name) {
+  const appPath = appsPath + name;
   const app = await request("GET", appPath);
   if (!app) {
-    if (enabled === "false") return;
-    throw new Error("The route-author Argo CD Application is missing.");
+    if (enabled === "false") return false;
+    throw new Error("The " + name + " Argo CD Application is missing.");
   }
 
   const parameterName = "waitingRoom.enabled";
@@ -117,6 +119,14 @@ async function switchRoute() {
   }
 
   if (patch.length > 1) await request("PATCH", appPath, patch);
+  return true;
+}
+
+async function switchRoute() {
+  await switchBackendRoutes();
+  const routeAuthorFound = await setWaitingRoom("route-author");
+  await setWaitingRoom("frontend");
+  if (!routeAuthorFound) return;
 
   if (enabled === "false") {
     // Keep the waiting backends alive until Argo CD restores the direct frontend route.

@@ -31,8 +31,13 @@ spec:
             matchLabels:
               app: queue-worker
       serviceAccountName: queue-worker
+      terminationGracePeriodSeconds: 60
       containers:
         - name: queue-worker
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           image: {{ .Values.images.queueWorker | quote }}
           imagePullPolicy: Always
           resources:

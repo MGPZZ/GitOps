@@ -31,8 +31,13 @@ spec:
             matchLabels:
               app: waiting-room-ticket-api
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
       containers:
         - name: waiting-room-ticket-api
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           image: {{ .Values.images.ticketApi | quote }}
           imagePullPolicy: Always
           resources:
