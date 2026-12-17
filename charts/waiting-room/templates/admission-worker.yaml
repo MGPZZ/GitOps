@@ -49,6 +49,12 @@ spec:
               value: {{ include "waiting-room.backendTargets" . | quote }}
             - name: BACKEND_ROUTER_URL
               value: {{ printf "http://waiting-room-backend-router.%s.svc.cluster.local:8087" .Release.Namespace | quote }}
+            - name: ADMISSION_INITIAL_LIMIT
+              value: {{ .Values.admission.initialLimit | quote }}
+            - name: ADMISSION_MAX_LIMIT
+              value: {{ .Values.admission.maxLimit | quote }}
+            - name: ADMISSION_LIMIT_STEP
+              value: {{ .Values.admission.limitStep | quote }}
           ports:
             - containerPort: 8080
               name: health
