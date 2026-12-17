@@ -10,15 +10,15 @@ images:
   balancereader: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/balancereader_ecr:latest"
   ledgerwriter: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/ledgerwriter_ecr:latest"
   transactionhistory: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/transactionhistory_ecr:latest"
-  loadgen: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/loadgen_ecr:sha-2eda5802681ac278b80339e88fa9afabf1dcd224"
+  loadgen: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/loadgen_ecr:sha-47c95a6e6a7abcfa2b74e66774e5a1228d6cc63b"
 imageRevision: "initial"
 image:
   pullPolicy: Always
 # 패턴 분석 결과에 따라 깃허브 액션이 변경할 자원 권장값 영역
 resources:
   frontend:
-    requests: {cpu: "200m", memory: "256Mi"}
-    limits: {cpu: "500m", memory: "512Mi"}
+    requests: {cpu: "150m", memory: "128Mi"}
+    limits: {cpu: "500m", memory: "256Mi"}
   userservice:
     app:
       requests: {cpu: "200m", memory: "256Mi"}
