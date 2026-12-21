@@ -217,6 +217,9 @@ spec:
               value: "true"
             - name: LOG_LEVEL
               value: "info"
+            # 대부분 백엔드 응답을 기다리는 요청이라 이미지 기본값(--threads 4)으로는 CPU를 다 못 씁니다.
+            - name: GUNICORN_CMD_ARGS
+              value: "--threads 16"
 
             # === 외부 CNPG 데이터베이스 연동 계정 주입 ===
             # - name: DB_HOST
