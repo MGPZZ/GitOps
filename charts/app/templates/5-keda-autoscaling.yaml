@@ -41,19 +41,6 @@ spec:
             max by (pod) (rate(container_cpu_usage_seconds_total{namespace="{{ $.Release.Namespace | default "default" }}", pod=~"{{ $serviceName }}-.*", container="{{ $serviceName }}"}[2m]))
             / max by (pod) (kube_pod_container_resource_requests{namespace="{{ $.Release.Namespace | default "default" }}", pod=~"{{ $serviceName }}-.*", container="{{ $serviceName }}", resource="cpu", unit="core"})
           )
-    - type: prometheus
-      name: memory-request-utilization
-      metricType: Value
-      metadata:
-        serverAddress: {{ $.Values.autoscaling.backend.prometheus.serverAddress | quote }}
-        threshold: {{ divf $.Values.autoscaling.backend.memoryTargetUtilization 100 | quote }}
-        activationThreshold: {{ $.Values.autoscaling.backend.activationThreshold | default "0.02" | quote }}
-        ignoreNullValues: "false"
-        query: |
-          max(
-            max by (pod) (container_memory_working_set_bytes{namespace="{{ $.Release.Namespace | default "default" }}", pod=~"{{ $serviceName }}-.*", container="{{ $serviceName }}"})
-            / max by (pod) (kube_pod_container_resource_requests{namespace="{{ $.Release.Namespace | default "default" }}", pod=~"{{ $serviceName }}-.*", container="{{ $serviceName }}", resource="memory", unit="byte"})
-          )
 ---
 {{- end }}
 {{- end }}
