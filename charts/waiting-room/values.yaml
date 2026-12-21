@@ -31,7 +31,8 @@ frontendStableService: mak-app-active
 frontendCanaryService: mak-app-preview
 frontendServicePort: 80
 upstreamHttpRouteName: bank-frontend-upstreams
-prometheusAddress: http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+# Prometheus를 shard로 나누면 개별 Prometheus에는 일부 지표만 있으므로, 모든 shard를 합쳐 주는 Thanos Query로 조회합니다.
+prometheusAddress: http://thanos-query.monitoring.svc.cluster.local:9090
 admission:
   slowResponseMs: 1500
   recoveryMs: 5000
