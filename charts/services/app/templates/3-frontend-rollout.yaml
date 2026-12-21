@@ -1,0 +1,209 @@
+{{- define "app.frontendBackends" -}}
+- backendRefs:
+    - name: mak-app-active
+      port: 80
+      weight: 100
+    - name: mak-app-preview
+      port: 80
+      weight: 0
+{{- end -}}
+
+{{- if .Values.components.frontend -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mak-app-route
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  parentRefs:
+    - name: my-gateway
+      namespace: default
+  hostnames:
+    - "{{ .Values.hostname }}"
+  {{- if .Values.waitingRoom.enabled }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /waiting-room/socket.io
+      backendRefs:
+        - name: waiting-room-socket
+          namespace: {{ .Values.waitingRoom.namespace }}
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /waiting-room
+      backendRefs:
+        - name: waiting-room-frontend
+          namespace: {{ .Values.waitingRoom.namespace }}
+          port: 80
+    - backendRefs:
+        - name: waiting-room-admission-gateway
+          namespace: {{ .Values.waitingRoom.namespace }}
+          port: 80
+  {{- else }}
+  rules:
+    {{- include "app.frontendBackends" . | nindent 4 }}
+  {{- end }}
+{{- if or .Values.waitingRoom.prepare .Values.waitingRoom.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bank-frontend-upstreams
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # A detached route never receives Gateway parent health conditions.
+    argocd.argoproj.io/ignore-healthcheck: "true"
+spec:
+  rules:
+    {{- include "app.frontendBackends" . | nindent 4 }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mak-app-active
+  namespace: {{ .Release.Namespace | default "default" }}
+  labels:
+    app: frontend
+spec:
+  type: {{ .Values.service.type | default "ClusterIP" }}
+  ports:
+    - port: {{ .Values.service.port | default 80 }}
+      targetPort: 8080
+      protocol: TCP
+  selector:
+    app: frontend
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mak-app-preview
+  namespace: {{ .Release.Namespace | default "default" }}
+  labels:
+    app: frontend
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+  selector:
+    app: frontend
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: mak-app-rollout
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  replicas: {{ .Values.replicaCount | default 3 }}
+  selector:
+    matchLabels:
+      app: frontend
+  strategy:
+    canary:
+      stableService: mak-app-active
+      canaryService: mak-app-preview
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: {{ ternary "bank-frontend-upstreams" "mak-app-route" .Values.waitingRoom.enabled }}
+            namespace: {{ .Release.Namespace | default "default" }}
+      steps:
+        - setWeight: 10
+        - pause: {}
+        - setWeight: 50
+        - pause: { duration: 300s }
+  template:
+    metadata:
+      labels:
+        app: frontend
+        application: bank-of-anthos
+        team: frontend
+        tier: web
+      annotations:
+        app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
+        {{- if .Values.backendQueue.enabled }}
+        checksum/service-api-config: {{ include "app.serviceApiAddresses" . | sha256sum }}
+        {{- end }}
+    spec:
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: mak-container
+          image: "{{ .Values.ecrRegistry }}/{{ .Values.images.frontend }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default "IfNotPresent" }}
+          ports:
+            - containerPort: 8080
+          {{- if or .Values.waitingRoom.prepare .Values.waitingRoom.enabled }}
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          {{- end }}
+          resources:
+            requests:
+              cpu: {{ .Values.resources.frontend.requests.cpu | quote }}
+              memory: {{ .Values.resources.frontend.requests.memory | quote }}
+            limits:
+              cpu: {{ .Values.resources.frontend.limits.cpu | quote }}
+              memory: {{ .Values.resources.frontend.limits.memory | quote }}
+          env:
+            - name: PORT
+              value: "8080"
+            - name: ENABLE_TRACING
+              value: "false"
+            - name: ENABLE_PROMETHEUS
+              value: "true"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: ENABLE_WAITING_ROOM
+              value: "false"
+
+            # === 외부 CNPG 데이터베이스 연동 계정 주입 ===
+            # - name: DB_HOST
+            #   value: "project03-db-rw.backend.svc.cluster.local"
+            # - name: DB_PORT
+            #   value: "5432"
+            # - name: DB_USER
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: project03-db-app
+            #       key: username
+            # - name: DB_PASSWORD
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: project03-db-app
+            #       key: password
+            # ===
+          envFrom:
+            - configMapRef:
+                name: environment-config
+            - configMapRef:
+                name: service-api-config
+            # === 추가
+            # - configMapRef:
+            #     name: accounts-db-config
+            # ===
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+            - mountPath: /tmp/.ssh
+              name: publickey
+              readOnly: true
+      volumes:
+        - emptyDir: {}
+          name: tmp
+        - name: publickey
+          secret:
+            secretName: {{ required "secrets.existingSecret is required" .Values.secrets.existingSecret | quote }}
+            items:
+              - key: jwtRS256.key.pub
+                path: publickey
+{{- end -}}

@@ -1,0 +1,39 @@
+# 계정별/도메인별 동적 값(awsAccountId, ecrRegistry, domain, buckets, irsa)은
+# Terraform dev/05-argocd 레이어가 Argo CD Root Application의 valuesObject로 자동 주입합니다.
+env: "dev"
+repoURL: "https://github.com/MGPZZ/GitOps.git"
+targetRevision: "main"
+
+awsAccountId: ""
+region: "ap-northeast-2"
+ecrRegistry: ""
+domain: ""
+clusterName: "side-project-eks"
+
+secretsManagerPrefix: "side-project"
+ssmPrefix: "/dev"
+
+buckets:
+  cnpgBackup: ""
+  thanosMetrics: ""
+
+irsa:
+  cnpgRoleArn: ""
+  thanosRoleArn: ""
+  natControllerRoleArn: ""
+  esoNamespace: "external-secrets"
+  esoServiceAccount: "external-secrets"
+
+priorityClasses:
+  observability: "node-observability"
+  serviceCritical: "service-critical"
+  supportWorkload: "support-workload"
+
+features:
+  waitingRoom: false
+  krrAnalyzer: true
+  natFailover: true
+  tgGateway: false
+  locust: false
+  krrDemoSeed: false
+  cloudflareTunnel: false

@@ -1,0 +1,39 @@
+{{- range $component := list "admission-gateway" "admission-worker" }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: waiting-room-{{ $component }}
+  namespace: {{ $.Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: waiting-room-{{ $component }}
+  namespace: {{ $.Values.frontendNamespace }}
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes"]
+    resourceNames: [{{ $.Values.upstreamHttpRouteName | quote }}]
+    verbs: ["get"]
+  {{- if eq $component "admission-worker" }}
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["list"]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: waiting-room-{{ $component }}
+  namespace: {{ $.Values.frontendNamespace }}
+subjects:
+  - kind: ServiceAccount
+    name: waiting-room-{{ $component }}
+    namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: waiting-room-{{ $component }}
+{{- end }}
+

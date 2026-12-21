@@ -1,0 +1,415 @@
+{{- if .Values.components.backend -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: userservice
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  selector:
+    matchLabels:
+      app: userservice
+  template:
+    metadata:
+      labels:
+        app: userservice
+      annotations:
+        app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
+    spec:
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: userservice
+          image: "{{ .Values.ecrRegistry }}/{{ .Values.images.userservice }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
+          resources:
+{{ toYaml .Values.resources.userservice.app | nindent 12 }}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: TOKEN_EXPIRY_SECONDS
+              value: "3600"
+            - name: PRIV_KEY_PATH
+              value: /tmp/.ssh/privatekey
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: password
+            - name: ACCOUNTS_DB_URI
+              value: "postgresql://$(DB_USER):$(DB_PASSWORD)@side-project-db-rw.backend.svc.cluster.local:5432/app"
+          envFrom:
+            - configMapRef:
+                name: environment-config
+            - configMapRef:
+                name: accounts-db-config
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+            - mountPath: /tmp/.ssh
+              name: keys
+              readOnly: true
+      volumes:
+        - emptyDir: {}
+          name: tmp
+        - name: keys
+          secret:
+            secretName: {{ required "secrets.existingSecret is required" .Values.secrets.existingSecret | quote }}
+            items:
+              - key: jwtRS256.key
+                path: privatekey
+              - key: jwtRS256.key.pub
+                path: publickey
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: userservice
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: userservice
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: contacts
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  selector:
+    matchLabels:
+      app: contacts
+  template:
+    metadata:
+      labels:
+        app: contacts
+      annotations:
+        app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
+    spec:
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: contacts
+          image: "{{ .Values.ecrRegistry }}/{{ .Values.images.contacts }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
+          resources:
+{{ toYaml .Values.resources.contacts.app | nindent 12 }}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            # === 이 부분을 추가해 주세요 ===
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: password
+            - name: ACCOUNTS_DB_URI
+              value: "postgresql://$(DB_USER):$(DB_PASSWORD)@side-project-db-rw.backend.svc.cluster.local:5432/app"
+            # ============================
+          envFrom:
+            - configMapRef:
+                name: environment-config
+            - configMapRef:
+                name: accounts-db-config
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+            - mountPath: /tmp/.ssh
+              name: publickey
+              readOnly: true
+      volumes:
+        - emptyDir: {}
+          name: tmp
+        - name: publickey
+          secret:
+            secretName: {{ required "secrets.existingSecret is required" .Values.secrets.existingSecret | quote }}
+            items:
+              - key: jwtRS256.key.pub
+                path: publickey
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: contacts
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: contacts
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: balancereader
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  selector:
+    matchLabels:
+      app: balancereader
+  template:
+    metadata:
+      labels:
+        app: balancereader
+      annotations:
+        app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
+    spec:
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: balancereader
+          image: "{{ .Values.ecrRegistry }}/{{ .Values.images.balancereader }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
+          resources:
+{{ toYaml .Values.resources.balancereader.app | nindent 12 }}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: VERSION      
+              value: "v0.6.10"
+            - name: PORT
+              value: "8080"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://side-project-db-rw.backend.svc.cluster.local:5432/app"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: password
+          envFrom:
+            - configMapRef:
+                name: environment-config
+            - configMapRef:
+                name: ledger-db-config
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+            - mountPath: /tmp/.ssh
+              name: publickey
+              readOnly: true
+              
+      volumes:
+        - emptyDir: {}
+          name: tmp
+        - name: publickey
+          secret:
+            secretName: {{ required "secrets.existingSecret is required" .Values.secrets.existingSecret | quote }}
+            items:
+              - key: jwtRS256.key.pub
+                path: publickey
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: balancereader
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: balancereader
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledgerwriter
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  selector:
+    matchLabels:
+      app: ledgerwriter
+  template:
+    metadata:
+      labels:
+        app: ledgerwriter
+      annotations:
+        app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
+        {{- if .Values.backendQueue.enabled }}
+        checksum/service-api-config: {{ include "app.serviceApiAddresses" . | sha256sum }}
+        {{- end }}
+    spec:
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: ledgerwriter
+          image: "{{ .Values.ecrRegistry }}/{{ .Values.images.ledgerwriter }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
+          resources:
+{{ toYaml .Values.resources.ledgerwriter.app | nindent 12 }}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: VERSION      
+              value: "v0.6.10"
+            - name: PORT
+              value: "8080"       
+            # === 이 부분을 추가해 주세요 ===
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://side-project-db-rw.backend.svc.cluster.local:5432/app"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: password
+            # ============================
+          envFrom:
+            - configMapRef:
+                name: environment-config
+            - configMapRef:
+                name: service-api-config
+            - configMapRef:
+                name: ledger-db-config
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+            - mountPath: /tmp/.ssh
+              name: publickey
+              readOnly: true
+      volumes:
+        - emptyDir: {}
+          name: tmp
+        - name: publickey
+          secret:
+            secretName: {{ required "secrets.existingSecret is required" .Values.secrets.existingSecret | quote }}
+            items:
+              - key: jwtRS256.key.pub
+                path: publickey
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledgerwriter
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: ledgerwriter
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transactionhistory
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  selector:
+    matchLabels:
+      app: transactionhistory
+  template:
+    metadata:
+      labels:
+        app: transactionhistory
+      annotations:
+        app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
+    spec:
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: transactionhistory
+          image: "{{ .Values.ecrRegistry }}/{{ .Values.images.transactionhistory }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
+          resources:
+{{ toYaml .Values.resources.transactionhistory.app | nindent 12 }}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: VERSION      
+              value: "v0.6.10"
+            - name: PORT
+              value: "8080"
+            # === 이 부분을 추가해 주세요 ===
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://side-project-db-rw.backend.svc.cluster.local:5432/app"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: side-project-db-app
+                  key: password
+            # ============================
+          envFrom:
+            - configMapRef:
+                name: environment-config
+            - configMapRef:
+                name: ledger-db-config
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+            - mountPath: /tmp/.ssh
+              name: publickey
+              readOnly: true
+      volumes:
+        - emptyDir: {}
+          name: tmp
+        - name: publickey
+          secret:
+            secretName: {{ required "secrets.existingSecret is required" .Values.secrets.existingSecret | quote }}
+            items:
+              - key: jwtRS256.key.pub
+                path: publickey
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: transactionhistory
+  namespace: {{ .Release.Namespace | default "default" }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: transactionhistory
+{{- end -}}

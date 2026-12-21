@@ -1,0 +1,209 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keda
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://kedacore.github.io/charts
+    chart: keda
+    targetRevision: "2.20.1"
+    helm:
+      releaseName: keda
+      valuesObject:
+        operator:
+          replicaCount: 2
+        metricsServer:
+          replicaCount: 2
+        webhooks:
+          replicaCount: 2
+        priorityClassName: {{ .Values.priorityClasses.serviceCritical }}
+        nodeSelector:
+          role: management
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: keda
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cnpg-db
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/platform/cnpg-db
+    helm:
+      valuesObject:
+        priorityClassName: {{ .Values.priorityClasses.serviceCritical }}
+        backup:
+          roleArn: {{ .Values.irsa.cnpgRoleArn }}
+          bucket: {{ .Values.buckets.cnpgBackup }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: backend
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- if .Values.features.krrAnalyzer }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: krr-data-db
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/platform/krr-data-db
+    helm:
+      valuesObject:
+        priorityClassName: {{ .Values.priorityClasses.supportWorkload }}
+        backup:
+          roleArn: {{ .Values.irsa.cnpgRoleArn }}
+          bucket: {{ .Values.buckets.cnpgBackup }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: finops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: "87.10.1"
+      helm:
+        valueFiles:
+          - $values/environments/{{ .Values.env }}/prometheus-values.yaml
+        valuesObject:
+          prometheus:
+            serviceAccount:
+              annotations:
+                eks.amazonaws.com/role-arn: {{ .Values.irsa.thanosRoleArn }}
+            {{- if and .Values.features.krrDemoSeed .Values.krrDemoSeedImage }}
+            prometheusSpec:
+              initContainers:
+                - name: krr-demo-seed
+                  image: {{ .Values.krrDemoSeedImage }}
+                  env:
+                    - name: SEED_DAYS
+                      value: "2"
+                  volumeMounts:
+                    - name: prometheus-prometheus-stack-kube-prom-prometheus-db
+                      mountPath: /prometheus
+            {{- end }}
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      name: prometheus-stack-kube-prom-admission
+      jsonPointers:
+        - /webhooks/0/clientConfig/caBundle
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      name: prometheus-stack-kube-prom-admission
+      jsonPointers:
+        - /webhooks/0/clientConfig/caBundle
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: thanos
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  sources:
+    - repoURL: https://charts.bitnami.com/bitnami
+      chart: thanos
+      targetRevision: "15.7.0"
+      helm:
+        valueFiles:
+          - $values/environments/{{ .Values.env }}/thanos-values.yaml
+        valuesObject:
+          objstoreConfig: |
+            type: s3
+            config:
+              bucket: {{ .Values.buckets.thanosMetrics }}
+              endpoint: s3.{{ .Values.region }}.amazonaws.com
+              region: {{ .Values.region }}
+          query:
+            serviceAccount:
+              annotations:
+                eks.amazonaws.com/role-arn: {{ .Values.irsa.thanosRoleArn }}
+          storegateway:
+            serviceAccount:
+              annotations:
+                eks.amazonaws.com/role-arn: {{ .Values.irsa.thanosRoleArn }}
+          compactor:
+            serviceAccount:
+              annotations:
+                eks.amazonaws.com/role-arn: {{ .Values.irsa.thanosRoleArn }}
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
