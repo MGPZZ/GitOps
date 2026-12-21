@@ -78,7 +78,8 @@ autoscaling:
   backend:
     enabled: true
     minReplicas: 2
-    maxReplicas: 5
+    # 백엔드 5개 서비스 공통 상한. 20개면 pgbouncer 클라이언트 연결(2대 × 500)에 근접하므로 더 올릴 때는 같이 확인합니다.
+    maxReplicas: 20
     pollingInterval: 5
     cooldownPeriod: 60
     cpuTargetUtilization: 85
