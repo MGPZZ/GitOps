@@ -10,7 +10,7 @@ images:
   balancereader: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/balancereader_ecr:latest"
   ledgerwriter: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/ledgerwriter_ecr:latest"
   transactionhistory: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/transactionhistory_ecr:latest"
-  loadgen: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/loadgen_ecr:sha-47c95a6e6a7abcfa2b74e66774e5a1228d6cc63b"
+  loadgen: "597936860185.dkr.ecr.ap-northeast-2.amazonaws.com/loadgen_ecr:sha-0d2ff7d9f4ffab18a5d742a6fb67e456a2fcdbd6"
 imageRevision: "initial"
 image:
   pullPolicy: Always
