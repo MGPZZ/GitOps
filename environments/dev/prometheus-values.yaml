@@ -79,6 +79,8 @@ prometheus:
     priorityClassName: "node-observability"
     nodeSelector:
       role: monitoring
+    # 차트 기본 podAntiAffinity("soft")가 사용자 정의 affinity.podAntiAffinity 키를 덮어쓰지 않도록 비활성화
+    podAntiAffinity: ""
     affinity:
       podAntiAffinity:
         preferredDuringSchedulingIgnoredDuringExecution:
