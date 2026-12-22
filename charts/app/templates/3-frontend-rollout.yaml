@@ -187,6 +187,11 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      # 기본값 5는 백엔드 전체 이름(점 4개)도 줄임말로 보고 없는 이름부터 8번 조회합니다.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
       containers:
         - name: mak-container
           image: "{{ .Values.images.frontend }}"
