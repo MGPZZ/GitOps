@@ -56,5 +56,14 @@ spec:
             max by (pod) (container_memory_working_set_bytes{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container"})
             / max by (pod) (kube_pod_container_resource_requests{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container", resource="memory", unit="byte"})
           )
+    # 입장을 막으면 CPU가 내려가 증설도 멈추므로, 기다리는 사람 수로도 늘립니다. 대기실이 없으면 0으로 봅니다.
+    - type: prometheus
+      name: waiting-users
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.autoscaling.frontend.prometheus.serverAddress | quote }}
+        threshold: {{ .Values.autoscaling.frontend.waitingUsersPerPod | quote }}
+        ignoreNullValues: "true"
+        query: sum(waiting_room_socket_connections{namespace="{{ .Values.waitingRoom.namespace }}"})
 ---
 {{- end }}

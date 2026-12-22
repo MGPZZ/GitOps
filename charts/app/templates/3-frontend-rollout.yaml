@@ -197,6 +197,8 @@ spec:
             httpGet:
               path: /ready
               port: 8080
+            # 기본 1초면 요청이 잠깐 몰릴 때 모든 파드가 한꺼번에 빠져 503과 입장 중단이 생깁니다.
+            timeoutSeconds: 5
           lifecycle:
             preStop:
               sleep:
@@ -217,7 +219,7 @@ spec:
               value: "true"
             - name: LOG_LEVEL
               value: "info"
-            # 대부분 백엔드 응답을 기다리는 요청이라 이미지 기본값(--threads 4)으로는 CPU를 다 못 씁니다.
+            # 대부분 백엔드 응답을 기다리는 요청이라 이미지 기본값(--threads 4)으로는 CPU를 다 못 씁니다. (이미지 CMD에 --threads가 있으면 이 값은 무시됩니다)
             - name: GUNICORN_CMD_ARGS
               value: "--threads 16"
 
