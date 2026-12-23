@@ -102,7 +102,7 @@ autoscaling:
       serverAddress: "http://thanos-query.monitoring.svc.cluster.local:9090"
 # loadgenerator 사용 할 때는 enabled: true  /  사용하지 않는다면 enalbed:false
 loadgen:
-  enabled: false
+  enabled: true
   host: "https://vche.cloud"
   # 전체 가상 유저 수. worker 수 = ceil(users / usersPerWorker), 배포 때 한 번 정해진다.
   users: 1000
