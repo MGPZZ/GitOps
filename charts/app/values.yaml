@@ -101,13 +101,13 @@ autoscaling:
       serverAddress: "http://thanos-query.monitoring.svc.cluster.local:9090"
 # loadgenerator 사용 할 때는 enabled: true  /  사용하지 않는다면 enalbed:false
 loadgen:
-  enabled: false
+  enabled: true
   host: "https://vche.cloud"
   # 전체 가상 유저 수. worker 수 = ceil(users / usersPerWorker), 배포 때 한 번 정해진다.
-  users: 1000
+  users: 5000
   usersPerWorker: 500
   # 초당 생성 유저 수(전체 합). 10000명이면 1/s로는 약 2.8시간이 걸린다.
-  spawnRate: 20
+  spawnRate: 100
   logLevel: ERROR
   queueWaitTimeoutSeconds: 600
   # 테스트 대상 앱과 노드를 나누려고 Karpenter loadgen NodePool에만 뜬다.
