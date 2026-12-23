@@ -91,12 +91,14 @@ autoscaling:
     usersPerPod:
       userservice: 40
     # 처리 중 + 줄 선 요청 이 수마다 파드 1개. charts/waiting-room values.yaml의 backendQueue.ports.*.requestsPerPod와 같은 값이어야 합니다.
-    # userservice는 위 인원수로 늘립니다.
     requestsPerPod:
+      userservice: 2
       contacts: 4
       balancereader: 16
       ledgerwriter: 16
       transactionhistory: 16
+    # 자리가 다 차기 전에 새 파드가 준비되도록, 위 요청 수의 이 비율(%)이 차면 늘립니다.
+    requestsTargetPercent: 80
     activationThreshold: "0.02"
     prometheus:
       serverAddress: "http://thanos-query.monitoring.svc.cluster.local:9090"

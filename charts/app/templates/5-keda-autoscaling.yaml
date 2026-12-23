@@ -59,7 +59,7 @@ spec:
       metricType: AverageValue
       metadata:
         serverAddress: {{ $.Values.autoscaling.backend.prometheus.serverAddress | quote }}
-        threshold: {{ . | quote }}
+        threshold: {{ divf (mulf . $.Values.autoscaling.backend.requestsTargetPercent) 100 | quote }}
         ignoreNullValues: "true"
         query: |
           max(avg_over_time(backend_queue_inflight_requests{backend="{{ $serviceName }}"}[30s]))
