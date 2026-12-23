@@ -26,7 +26,7 @@
 {{- $targets := dict -}}
 {{- range $name, $config := .Values.backendQueue.ports -}}
 {{- $url := printf "http://%s.%s.svc.cluster.local:8080" $name $.Values.backendNamespace -}}
-{{- $_ := set $targets $name (dict "port" $config.port "url" $url "slowResponseMs" $.Values.backendQueue.slowResponseMs "initialLimit" $.Values.backendQueue.initialLimit "minLimit" $.Values.backendQueue.minLimit "maxLimit" $.Values.backendQueue.maxLimit "maxWaitMs" $.Values.backendQueue.maxWaitMs "requestMs" $config.requestMs) -}}
+{{- $_ := set $targets $name (dict "port" $config.port "url" $url "requestsPerPod" $config.requestsPerPod "maxWaitMs" $.Values.backendQueue.maxWaitMs "requestMs" $config.requestMs) -}}
 {{- end -}}
 {{- toJson $targets -}}
 {{- end -}}

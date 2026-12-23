@@ -52,6 +52,19 @@ spec:
         ignoreNullValues: "true"
         query: sum(max by (state) (waiting_room_users{namespace="{{ $.Values.waitingRoom.namespace }}"}))
     {{- end }}
+    {{- with index $.Values.autoscaling.backend.requestsPerPod $serviceName }}
+    # 동시 요청 수를 제한하면 CPU가 목표까지 안 오를 수 있어, 백엔드 큐의 요청 수로도 늘립니다. 큐가 없으면 0으로 봅니다.
+    - type: prometheus
+      name: requests
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ $.Values.autoscaling.backend.prometheus.serverAddress | quote }}
+        threshold: {{ . | quote }}
+        ignoreNullValues: "true"
+        query: |
+          max(avg_over_time(backend_queue_inflight_requests{backend="{{ $serviceName }}"}[30s]))
+          + max(avg_over_time(backend_queue_waiting_requests{backend="{{ $serviceName }}"}[30s]))
+    {{- end }}
 ---
 {{- end }}
 {{- end }}

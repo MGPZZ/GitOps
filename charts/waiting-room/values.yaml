@@ -56,19 +56,16 @@ resources:
   limits:
     memory: 256Mi
 backendQueue:
-  slowResponseMs: 1500
-  # Adaptive concurrency per backend service, shared by all queue pods through Valkey.
-  initialLimit: 10
-  minLimit: 1
-  maxLimit: 200
   maxWaitMs: 1500
   maxReplicas: 8
   cpuTargetUtilization: 85
   memoryTargetUtilization: 85
+  # 준비된 파드 수 × requestsPerPod까지만 동시에 보내고 나머지는 줄을 세웁니다.
+  # charts/app values.yaml의 autoscaling.backend.requestsPerPod와 같은 값이어야 줄이 생길 때 파드도 늘어납니다.
   ports:
-    userservice: {port: 8081, requestMs: 2000}
-    contacts: {port: 8082, requestMs: 2000}
-    balancereader: {port: 8083, requestMs: 2000}
-    ledgerwriter: {port: 8084, requestMs: 3400}
-    transactionhistory: {port: 8085, requestMs: 2000}
+    userservice: {port: 8081, requestMs: 2000, requestsPerPod: 2}
+    contacts: {port: 8082, requestMs: 2000, requestsPerPod: 4}
+    balancereader: {port: 8083, requestMs: 2000, requestsPerPod: 16}
+    ledgerwriter: {port: 8084, requestMs: 3400, requestsPerPod: 16}
+    transactionhistory: {port: 8085, requestMs: 2000, requestsPerPod: 16}
 
