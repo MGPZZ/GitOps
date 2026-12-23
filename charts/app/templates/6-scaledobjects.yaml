@@ -1,5 +1,5 @@
 {{- if and .Values.components.frontend .Values.autoscaling.frontend.enabled }}
-# Bank of Anthos frontend에 절대 CPU 사용량 기반 KEDA 오토스케일링을 적용합니다.
+# Bank of Anthos frontend에 사람 수 기반 KEDA 오토스케일링을 적용합니다.
 # frontend는 Deployment가 아닌 Argo Rollout이므로 scaleTargetRef에 Rollout 타입을 명시합니다.
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
@@ -29,41 +29,15 @@ spec:
               value: 1
               periodSeconds: {{ .Values.autoscaling.frontend.scaleDown.periodSeconds }}
   triggers:
-    # AverageValue compares the sum of pod CPU usage/request ratios per replica.
-    - type: prometheus
-      name: cpu-request-utilization
-      metricType: AverageValue
-      metadata:
-        serverAddress: {{ .Values.autoscaling.frontend.prometheus.serverAddress | quote }}
-        threshold: {{ divf .Values.autoscaling.frontend.cpuTargetUtilization 100 | quote }}
-        activationThreshold: {{ .Values.autoscaling.frontend.activationThreshold | default "0.02" | quote }}
-        ignoreNullValues: "false"
-        query: |
-          sum(
-            max by (pod) (rate(container_cpu_usage_seconds_total{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container"}[2m]))
-            / max by (pod) (kube_pod_container_resource_requests{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container", resource="cpu", unit="core"})
-          )
-    - type: prometheus
-      name: memory-request-utilization
-      metricType: Value
-      metadata:
-        serverAddress: {{ .Values.autoscaling.frontend.prometheus.serverAddress | quote }}
-        threshold: {{ divf .Values.autoscaling.frontend.memoryTargetUtilization 100 | quote }}
-        activationThreshold: {{ .Values.autoscaling.frontend.activationThreshold | default "0.02" | quote }}
-        ignoreNullValues: "false"
-        query: |
-          max(
-            max by (pod) (container_memory_working_set_bytes{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container"})
-            / max by (pod) (kube_pod_container_resource_requests{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container", resource="memory", unit="byte"})
-          )
-    # 입장을 막으면 CPU가 내려가 증설도 멈추므로, 이용 중인 사람과 기다리는 사람 수로도 늘립니다. 대기실이 없으면 0으로 봅니다.
+    # 입장 정원과 같은 기준인 사람 수(이용 중 + 대기)로만 늘리고 줄입니다. CPU·메모리 기준은 신청량이 작아 한가해도 파드를 붙잡았습니다.
+    # 유일한 기준이므로 지표가 끊기면 0명으로 보지 않고 지금 파드 수를 유지합니다.
     - type: prometheus
       name: users
       metricType: AverageValue
       metadata:
         serverAddress: {{ .Values.autoscaling.frontend.prometheus.serverAddress | quote }}
         threshold: {{ .Values.autoscaling.frontend.usersPerPod | quote }}
-        ignoreNullValues: "true"
+        ignoreNullValues: "false"
         query: sum(max by (state) (waiting_room_users{namespace="{{ .Values.waitingRoom.namespace }}"}))
 ---
 {{- end }}
