@@ -51,7 +51,8 @@ socketScaling:
   connectionsPerPod: 500
 resources:
   requests:
-    cpu: 50m
+    # 실제 사용량(최대 약 140m)보다 작게 신청하면 노드가 꽉 차도 Karpenter가 waiting 노드를 추가하지 않습니다.
+    cpu: 150m
     memory: 64Mi
   limits:
     memory: 256Mi
