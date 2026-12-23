@@ -27,6 +27,8 @@ spec:
               value: 1
               periodSeconds: 60
   triggers:
+    {{- /* 자바는 켜질 때 쓰는 CPU만으로 기준을 넘어, 새 파드가 또 새 파드를 부르므로 요청 수로만 늘립니다. */}}
+    {{- if not (has $serviceName (list "balancereader" "ledgerwriter" "transactionhistory")) }}
     # AverageValue compares the sum of pod CPU usage/request ratios per replica.
     - type: prometheus
       name: cpu-request-utilization
@@ -41,6 +43,7 @@ spec:
             max by (pod) (rate(container_cpu_usage_seconds_total{namespace="{{ $.Release.Namespace | default "default" }}", pod=~"{{ $serviceName }}-.*", container="{{ $serviceName }}"}[2m]))
             / max by (pod) (kube_pod_container_resource_requests{namespace="{{ $.Release.Namespace | default "default" }}", pod=~"{{ $serviceName }}-.*", container="{{ $serviceName }}", resource="cpu", unit="core"})
           )
+    {{- end }}
     {{- with index $.Values.autoscaling.backend.usersPerPod $serviceName }}
     # 입장을 막으면 CPU가 내려가 증설도 멈추므로, 이용 중인 사람과 기다리는 사람 수로도 늘립니다. 대기실이 없으면 0으로 봅니다.
     - type: prometheus
