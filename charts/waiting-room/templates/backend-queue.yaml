@@ -17,6 +17,15 @@ spec:
         {{- toYaml .Values.backendQueueNodeSelector | nindent 8 }}
       tolerations:
         {{- toYaml .Values.tolerations | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: backend-queue
+          matchLabelKeys:
+            - pod-template-hash
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
       containers:

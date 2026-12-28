@@ -192,6 +192,7 @@ spec:
         options:
           - name: ndots
             value: "2"
+      {{- include "app.zoneSpread" (dict "app" "frontend" "hashLabel" "rollouts-pod-template-hash") | nindent 6 }}
       containers:
         - name: mak-container
           image: "{{ .Values.images.frontend }}"

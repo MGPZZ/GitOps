@@ -21,6 +21,7 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "userservice" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: userservice
           #image: us-central1-docker.pkg.dev/bank-of-anthos-ci/bank-of-anthos/userservice:v0.6.10
@@ -117,6 +118,7 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "contacts" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: contacts
           # image: us-central1-docker.pkg.dev/bank-of-anthos-ci/bank-of-anthos/contacts:v0.6.10
@@ -207,6 +209,7 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "balancereader" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: balancereader
           #image: us-central1-docker.pkg.dev/bank-of-anthos-ci/bank-of-anthos/balancereader:v0.6.10
@@ -301,6 +304,7 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "ledgerwriter" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: ledgerwriter
           # image: us-central1-docker.pkg.dev/bank-of-anthos-ci/bank-of-anthos/ledgerwriter:v0.6.10
@@ -395,6 +399,7 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "transactionhistory" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: transactionhistory
           # image: us-central1-docker.pkg.dev/bank-of-anthos-ci/bank-of-anthos/transactionhistory:v0.6.10
