@@ -64,6 +64,7 @@ spec:
                   - krr-data-db
     nodeSelector:
       role: db
+      db-workload: krr
     tolerations:
     - key: "dedicated"
       operator: "Equal"

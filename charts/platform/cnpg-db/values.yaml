@@ -5,3 +5,16 @@ storage:
 backup:
   roleArn: ""
   bucket: ""
+pooler:
+  enabled: true
+  instances: 2
+  maxClientConnections: 500
+  maxDbConnections: 20
+  minPoolSize: 2
+  serverIdleTimeoutSeconds: 60
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

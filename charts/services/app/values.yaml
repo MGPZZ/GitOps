@@ -43,6 +43,11 @@ resources:
 service:
   type: ClusterIP
   port: 80
+database:
+  directHost: side-project-db-rw.backend.svc.cluster.local
+  poolerHost: side-project-db-pooler-rw.backend.svc.cluster.local
+  # Pooler가 준비되기 전에 뜬 backend 파드는 DB에 연결될 때까지 재시작됩니다.
+  usePooler: true
 secrets:
   # JWT 키 본문은 이 Chart에 넣지 않습니다. Secret은 배포 전에 별도로 생성해야 합니다.
   # Secret에는 jwtRS256.key와 jwtRS256.key.pub가 있어야 합니다.
