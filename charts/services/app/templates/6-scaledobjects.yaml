@@ -1,5 +1,5 @@
 {{- if and .Values.components.frontend .Values.autoscaling.frontend.enabled }}
-# Bank of Anthos frontend에 절대 CPU 사용량 기반 KEDA 오토스케일링을 적용합니다.
+# Bank of Anthos frontend에 사람 수 기반 KEDA 오토스케일링을 적용합니다.
 # frontend는 Deployment가 아닌 Argo Rollout이므로 scaleTargetRef에 Rollout 타입을 명시합니다.
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
@@ -20,6 +20,8 @@ spec:
   advanced:
     horizontalPodAutoscalerConfig:
       behavior:
+        scaleUp:
+          tolerance: "0"
         scaleDown:
           stabilizationWindowSeconds: {{ .Values.autoscaling.frontend.scaleDown.stabilizationWindowSeconds }}
           policies:
@@ -27,17 +29,15 @@ spec:
               value: 1
               periodSeconds: {{ .Values.autoscaling.frontend.scaleDown.periodSeconds }}
   triggers:
-    # KRR이 requests.cpu를 줄여도 KEDA와 충돌하지 않도록
-    # requests 대비 비율(%)이나 미배포 Chronos 대신 절대 CPU 코어 사용량 기준으로 스케일링합니다.
+    # 입장 정원과 같은 기준인 사람 수(이용 중 + 대기)로만 늘리고 줄입니다. CPU·메모리 기준은 신청량이 작아 한가해도 파드를 붙잡았습니다.
+    # 유일한 기준이므로 지표가 끊기면 0명으로 보지 않고 지금 파드 수를 유지합니다.
     - type: prometheus
-      name: cpu-core-usage
+      name: users
       metricType: AverageValue
       metadata:
         serverAddress: {{ .Values.autoscaling.frontend.prometheus.serverAddress | quote }}
-        threshold: {{ .Values.autoscaling.frontend.cpuAverageCores | quote }}
-        activationThreshold: {{ .Values.autoscaling.frontend.activationThreshold | default "0.02" | quote }}
+        threshold: {{ .Values.autoscaling.frontend.usersPerPod | quote }}
         ignoreNullValues: "false"
-        query: |
-          sum(rate(container_cpu_usage_seconds_total{namespace="{{ .Release.Namespace | default "default" }}", pod=~"mak-app-rollout-.*", container="mak-container"}[2m]))
+        query: sum(max by (state) (waiting_room_users{namespace="{{ .Values.waitingRoom.namespace }}"}))
 ---
 {{- end }}

@@ -15,11 +15,13 @@ spec:
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "userservice" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: userservice
           image: "{{ .Values.ecrRegistry }}/{{ .Values.images.userservice }}"
@@ -28,6 +30,14 @@ spec:
 {{ toYaml .Values.resources.userservice.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: PORT
               value: "8080"
@@ -99,11 +109,13 @@ spec:
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "contacts" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: contacts
           image: "{{ .Values.ecrRegistry }}/{{ .Values.images.contacts }}"
@@ -112,6 +124,14 @@ spec:
 {{ toYaml .Values.resources.contacts.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: PORT
               value: "8080"
@@ -179,11 +199,13 @@ spec:
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "balancereader" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: balancereader
           image: "{{ .Values.ecrRegistry }}/{{ .Values.images.balancereader }}"
@@ -192,6 +214,14 @@ spec:
 {{ toYaml .Values.resources.balancereader.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: VERSION      
               value: "v0.6.10"
@@ -263,11 +293,13 @@ spec:
         checksum/service-api-config: {{ include "app.serviceApiAddresses" . | sha256sum }}
         {{- end }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "ledgerwriter" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: ledgerwriter
           image: "{{ .Values.ecrRegistry }}/{{ .Values.images.ledgerwriter }}"
@@ -276,6 +308,14 @@ spec:
 {{ toYaml .Values.resources.ledgerwriter.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: VERSION      
               value: "v0.6.10"
@@ -347,11 +387,13 @@ spec:
       annotations:
         app.mgpzz.com/image-revision: {{ .Values.imageRevision | quote }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "app.zoneSpread" (dict "app" "transactionhistory" "hashLabel" "pod-template-hash") | nindent 6 }}
       containers:
         - name: transactionhistory
           image: "{{ .Values.ecrRegistry }}/{{ .Values.images.transactionhistory }}"
@@ -360,6 +402,14 @@ spec:
 {{ toYaml .Values.resources.transactionhistory.app | nindent 12 }}
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           env:
             - name: VERSION      
               value: "v0.6.10"

@@ -99,7 +99,9 @@ metadata:
   name: mak-app-rollout
   namespace: {{ .Release.Namespace | default "default" }}
 spec:
+  {{- if not .Values.autoscaling.frontend.enabled }}
   replicas: {{ .Values.replicaCount | default 3 }}
+  {{- end }}
   selector:
     matchLabels:
       app: frontend
@@ -130,23 +132,34 @@ spec:
         checksum/service-api-config: {{ include "app.serviceApiAddresses" . | sha256sum }}
         {{- end }}
     spec:
+      terminationGracePeriodSeconds: 60
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      # 기본값 5는 백엔드 전체 이름(점 4개)도 줄임말로 보고 없는 이름부터 8번 조회합니다.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      {{- include "app.zoneSpread" (dict "app" "frontend" "hashLabel" "rollouts-pod-template-hash") | nindent 6 }}
       containers:
         - name: mak-container
           image: "{{ .Values.ecrRegistry }}/{{ .Values.images.frontend }}"
           imagePullPolicy: {{ .Values.image.pullPolicy | default "IfNotPresent" }}
           ports:
             - containerPort: 8080
-          {{- if or .Values.waitingRoom.prepare .Values.waitingRoom.enabled }}
           readinessProbe:
             httpGet:
               path: /ready
               port: 8080
-          {{- end }}
+            # 기본 1초면 요청이 잠깐 몰릴 때 모든 파드가 한꺼번에 빠져 503과 입장 중단이 생깁니다.
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 20
           resources:
             requests:
               cpu: {{ .Values.resources.frontend.requests.cpu | quote }}
@@ -163,8 +176,9 @@ spec:
               value: "true"
             - name: LOG_LEVEL
               value: "info"
-            - name: ENABLE_WAITING_ROOM
-              value: "false"
+            # 대부분 백엔드 응답을 기다리는 요청이라 이미지 기본값(--threads 4)으로는 CPU를 다 못 씁니다. (이미지 CMD에 --threads가 있으면 이 값은 무시됩니다)
+            - name: GUNICORN_CMD_ARGS
+              value: "--threads 16"
 
             # === 외부 CNPG 데이터베이스 연동 계정 주입 ===
             # - name: DB_HOST
