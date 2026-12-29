@@ -3,6 +3,8 @@ kind: AppProject
 metadata:
   name: platform
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
 spec:
   description: Cluster add-ons, observability, FinOps, and GitOps foundation
   sourceRepos:
@@ -19,6 +21,8 @@ kind: AppProject
 metadata:
   name: service
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
 spec:
   description: Application workloads (frontend, backend, waiting-room)
   sourceRepos:
