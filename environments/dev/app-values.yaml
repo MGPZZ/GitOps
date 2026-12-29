@@ -32,10 +32,3 @@ autoscaling:
     activationThreshold: "0.02"
     prometheus:
       serverAddress: "http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090"
-
-loadgen:
-  credentialsSecret:
-    name: "bank-loadgen-credentials"
-    usernameKey: "username"
-    passwordKey: "password"
-    recipientAccountKey: "recipient-account"

@@ -71,6 +71,7 @@ spec:
             enabled: {{ .Values.features.waitingRoom }}
           loadgen:
             enabled: {{ .Values.features.locust }}
+            host: "https://{{ .Values.domain }}"
     - repoURL: {{ .Values.repoURL | quote }}
       targetRevision: {{ .Values.targetRevision | quote }}
       ref: values

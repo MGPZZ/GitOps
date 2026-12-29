@@ -11,7 +11,7 @@ images:
   balancereader: "balancereader_ecr:latest"
   ledgerwriter: "ledgerwriter_ecr:latest"
   transactionhistory: "transactionhistory_ecr:latest"
-  loadgen: "loadgen_ecr:v0.6.11"
+  loadgen: "loadgen_ecr:sha-d9aea27f425b64928ffc9f06cc836af0c0619ed2"
 imageRevision: "initial"
 image:
   pullPolicy: Always
@@ -86,41 +86,37 @@ autoscaling:
     activationThreshold: "0.02"
     prometheus:
       serverAddress: "http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090"
-# 유한 시간 Bank of Anthos k6 Job. runId 변경이 재실행 키이며 기본값은 배포하지 않음.
+# loadgenerator 사용 할 때는 enabled: true  /  사용하지 않는다면 enalbed:false
 loadgen:
   enabled: false
-  image: "grafana/k6:0.54.0"
-  runId: ""
-  phase: "smoke"
-  scenarioName: "boa-long-cycle-v1"
-  scenarioVersion: "v1"
-  profile: "smoke"
-  timeScale: "1"
-  cycles: "1"
-  lowRps: "100"
-  normalRps: "300"
-  peakRps: "500"
-  spikeRps: "700"
-  recoveryRps: "100"
-  maxVUs: "2000"
-  paymentPercent: "50"
-  paymentAmount: "0.01"
-  authMode: "shared"
-  prometheusRemoteWriteEnabled: false
-  prometheusRemoteWriteUrl: "http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090/api/v1/write"
-  activeDeadlineSeconds: 90000
-  podAnnotations:
-    # karpenter.sh/do-not-disrupt: "true"
-  credentialsSecret:
-    name: "bank-loadgen-credentials"
-    usernameKey: "username"
-    passwordKey: "password"
-    recipientAccountKey: "recipient-account"
+  # Argo CD 앱이 https://<도메인>으로 채웁니다.
+  host: ""
+  # 전체 가상 유저 수. worker 수 = ceil(users / usersPerWorker), 배포 때 한 번 정해진다.
+  users: 10000
+  usersPerWorker: 500
+  # 초당 생성 유저 수(전체 합). 10000명이면 1/s로는 약 2.8시간이 걸린다.
+  spawnRate: 100
+  logLevel: ERROR
+  queueWaitTimeoutSeconds: 600
+  # 테스트 대상 앱과 노드를 나누려고 Karpenter loadgen NodePool에만 뜬다.
+  nodeSelector:
+    role: loadgen
+  tolerations:
+    - key: dedicated
+      value: loadgen
+      effect: NoSchedule
+  # 메모리는 request=limit으로 노드 메모리를 넘겨 쓰지 않는다. CPU limit은 쓰로틀링으로 측정이 왜곡돼 두지 않는다.
   resources:
-    requests:
-      cpu: 500m
-      memory: 512Mi
-    limits:
-      cpu: 2000m
-      memory: 2Gi
+    master:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 512Mi
+    worker:
+      requests:
+        cpu: 500m
+        memory: 768Mi
+      limits:
+        memory: 768Mi
 hostname: ""
