@@ -130,7 +130,7 @@ spec:
                     - name: SEED_DAYS
                       value: "2"
                   volumeMounts:
-                    - name: prometheus-prometheus-stack-kube-prom-prometheus-db
+                    - name: prometheus-prometheus-stack-kube-prom-db
                       mountPath: /prometheus
             {{- end }}
     - repoURL: {{ .Values.repoURL | quote }}

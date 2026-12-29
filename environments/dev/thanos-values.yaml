@@ -4,9 +4,14 @@ image:
   tag: v0.35.1
 
 query:
-  priorityClassName: "support-workload"
+  # KEDA·Grafana가 Thanos Query로 조회하므로 수집 계열과 같은 우선순위로 두고 2개로 이중화합니다.
+  priorityClassName: "node-observability"
   enabled: true
-  replicaCount: 1
+  replicaCount: 2
+  # shard 일부가 응답하지 않으면 부분 합계 대신 오류를 돌려줍니다.
+  # KEDA는 부분 응답 경고를 보지 않아, 과소 집계된 CPU로 잘못 축소할 수 있기 때문입니다.
+  extraFlags:
+    - --no-query.partial-response
   nodeSelector:
     role: monitoring
   resources:
@@ -16,8 +21,9 @@ query:
     limits:
       cpu: 1000m
       memory: 2Gi
+  # dnssrv+로 headless Service의 모든 Prometheus 파드(shard)를 찾습니다. 일반 주소는 한 파드에만 붙을 수 있습니다.
   stores:
-    - "prometheus-operated.monitoring.svc.cluster.local:10901"
+    - "dnssrv+_grpc._tcp.prometheus-operated.monitoring.svc.cluster.local"
     - "thanos-storegateway.monitoring.svc.cluster.local:10901"
   serviceAccount:
     create: true

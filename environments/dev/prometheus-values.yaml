@@ -1,4 +1,7 @@
 # Prometheus/Grafana/Alertmanager 커스텀 설정
+# Prometheus·Alertmanager 리소스 이름에서 뒤의 -prometheus/-alertmanager를 뺍니다.
+# shard StatefulSet 이름(prometheus-<이름>-shard-N)이 52자를 넘으면 파드 라벨 63자 제한에 걸립니다.
+cleanPrometheusOperatorObjectNames: true
 prometheus-node-exporter:
   priorityClassName: "node-observability"
 
@@ -17,6 +20,79 @@ kube-state-metrics:
   priorityClassName: "node-observability"
   nodeSelector:
     role: monitoring
+
+# 시계열 줄이기: 쓰지 않는 수집 대상과 지표를 수집 단계에서 버려 Prometheus 메모리를 줄입니다.
+# 2026-12-21 측정 17.8만 시계열 중 apiserver 69k·kube-proxy 13k는 대시보드/KEDA/finops에서 쓰지 않습니다.
+# EKS 컨트롤 플레인은 AWS가 관리하므로 apiserver 지표는 수집하지 않습니다.
+kubeApiServer:
+  enabled: false
+
+kubeProxy:
+  enabled: false
+
+kubelet:
+  serviceMonitor:
+    # /metrics/probes(prober_probe_duration 등)는 쓰지 않습니다.
+    probes: false
+    # 값을 주면 차트 기본값을 덮어쓰므로 기본 규칙(첫 항목)을 함께 유지합니다.
+    metricRelabelings:
+      - action: drop
+        sourceLabels: [__name__, le]
+        regex: (csi_operations|storage_operation_duration)_seconds_bucket;(0.25|2.5|15|25|120|600)(\.0)?
+      # 기본 알림 KubeletPlegDurationHigh·KubeletPodStartUpLatencyHigh가 쓰는 bucket 2개는 표시해 두고 남깁니다.
+      # (Prometheus 정규식은 부정 조건이 없어 임시 라벨로 구분한 뒤 마지막에 지웁니다.)
+      - action: replace
+        sourceLabels: [__name__]
+        regex: kubelet_(pleg_relist|pod_worker)_duration_seconds_bucket
+        targetLabel: __tmp_keep
+        replacement: "1"
+      # 나머지 kubelet 내부 히스토그램·클라이언트 지표. kubelet_volume_stats_*(finops 대시보드)는 남깁니다.
+      - action: drop
+        sourceLabels: [__name__, __tmp_keep]
+        regex: (kubernetes_feature_enabled|.+_bucket|rest_client_.+|workqueue_.+);
+      - action: labeldrop
+        regex: __tmp_keep
+    # 차트 기본 cAdvisor 규칙 8개(87.10.1) + 쓰지 않는 상세 지표 1개.
+    # KEDA·finops가 쓰는 container_cpu_usage_seconds_total, container_memory_working_set_bytes,
+    # container_cpu_cfs_throttled_periods_total, container_oom_events_total,
+    # container_network_receive_bytes_total은 남깁니다.
+    cAdvisorMetricRelabelings:
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_cpu_(cfs_throttled_seconds_total|load_average_10s|system_seconds_total|user_seconds_total)
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_fs_(io_current|io_time_seconds_total|io_time_weighted_seconds_total|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_memory_(mapped_file|swap)
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_(file_descriptors|tasks_state|threads_max)
+      - sourceLabels: [__name__, scope]
+        action: drop
+        regex: container_memory_failures_total;hierarchy
+      - sourceLabels: [__name__, interface]
+        action: drop
+        regex: container_network_.*;(cali|cilium|cni|lxc|nodelocaldns|tunl).*
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_spec.*
+      - sourceLabels: [id, pod]
+        action: drop
+        regex: .+;
+      - sourceLabels: [__name__]
+        action: drop
+        regex: container_memory_failures_total|container_blkio_.+|container_network_(transmit|receive)_(packets|packets_dropped|errors)_total
+
+# 위에서 끈 대상을 쓰는 기본 규칙 그룹도 끕니다(빈 규칙 평가와 "대상 없음" 알림 방지).
+defaultRules:
+  rules:
+    kubeApiserverAvailability: false
+    kubeApiserverBurnrate: false
+    kubeApiserverHistogram: false
+    kubeApiserverSlos: false
+    kubeProxy: false
 
 
 alertmanager:
@@ -84,6 +160,16 @@ prometheus:
     affinity:
       podAntiAffinity:
         preferredDuringSchedulingIgnoredDuringExecution:
+          # 위에서 차트 기본값을 껐으므로 shard끼리 떨어뜨리는 규칙을 직접 넣습니다.
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                  - key: app.kubernetes.io/name
+                    operator: In
+                    values:
+                      - prometheus
+              topologyKey: kubernetes.io/hostname
           - weight: 100
             podAffinityTerm:
               labelSelector:
@@ -106,7 +192,6 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
     serviceMonitorSelector: {}
     serviceMonitorNamespaceSelector: {}
-    # 승인된 k6 Job이 내부 /api/v1/write로 성능 지표를 전송할 수 있게 합니다.
     enableRemoteWriteReceiver: true
     resources:
       requests:
@@ -116,6 +201,9 @@ prometheus:
         cpu: 1000m
         memory: 1Gi
     retention: 2d
+    # 수집 대상을 2개 Prometheus에 나눠 담습니다(shard별 StatefulSet). KEDA·Grafana는
+    # thanos-query가 DNS SRV로 모든 shard를 찾아 합쳐서 조회합니다.
+    shards: 2
     thanos:
       objectStorageConfig:
         existingSecret:
@@ -156,6 +244,9 @@ grafana:
       isDefault: false
       version: 1
   sidecar:
+    # 기본 데이터소스(uid: prometheus)를 Thanos Query로 둡니다. shard가 나뉘어도 기본 대시보드가 전체 지표를 봅니다.
+    datasources:
+      url: http://thanos-query.monitoring.svc.cluster.local:9090
     dashboards:
       enabled: true
       label: grafana_dashboard
