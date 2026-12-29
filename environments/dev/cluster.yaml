@@ -21,6 +21,7 @@ irsa:
   cnpgRoleArn: ""
   thanosRoleArn: ""
   natControllerRoleArn: ""
+  clusterAutoscalerRoleArn: ""
   esoNamespace: "external-secrets"
   esoServiceAccount: "external-secrets"
 
