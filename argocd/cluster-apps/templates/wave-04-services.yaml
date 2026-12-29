@@ -1,0 +1,118 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backend
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: service
+  sources:
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      path: charts/services/app
+      helm:
+        valueFiles:
+          - $values/environments/{{ .Values.env }}/app-values.yaml
+          - $values/{{ default (printf "environments/%s/app-resources.yaml" .Values.env) .Values.appResourcesFile }}
+        valuesObject:
+          ecrRegistry: {{ .Values.ecrRegistry }}
+          hostname: {{ .Values.domain }}
+          priorityClassName: {{ .Values.priorityClasses.serviceCritical }}
+          components:
+            backend: true
+            frontend: false
+          backendQueue:
+            enabled: {{ .Values.features.waitingRoom }}
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: backend
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: frontend
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: service
+  sources:
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      path: charts/services/app
+      helm:
+        valueFiles:
+          - $values/environments/{{ .Values.env }}/app-values.yaml
+          - $values/{{ default (printf "environments/%s/app-resources.yaml" .Values.env) .Values.appResourcesFile }}
+        valuesObject:
+          ecrRegistry: {{ .Values.ecrRegistry }}
+          hostname: {{ .Values.domain }}
+          priorityClassName: {{ .Values.priorityClasses.serviceCritical }}
+          components:
+            backend: false
+            frontend: true
+          waitingRoom:
+            enabled: {{ .Values.features.waitingRoom }}
+          backendQueue:
+            enabled: {{ .Values.features.waitingRoom }}
+          loadgen:
+            enabled: {{ .Values.features.locust }}
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: frontend
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- if .Values.features.waitingRoom }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: waiting-room
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: service
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: charts/services/waiting-room
+    helm:
+      valuesObject:
+        ecrRegistry: {{ .Values.ecrRegistry }}
+        priorityClassName: {{ .Values.priorityClasses.serviceCritical }}
+        valkey:
+          existingSecret: "waiting-room-valkey"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: waiting
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

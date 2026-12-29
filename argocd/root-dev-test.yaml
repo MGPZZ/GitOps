@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: side-project-root-dev-test
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/MGPZZ/GitOps.git
+      targetRevision: main
+      path: argocd/cluster-apps
+      helm:
+        valueFiles:
+          - $values/environments/dev/cluster.yaml
+          - $values/environments/dev/test/cluster.yaml
+    - repoURL: https://github.com/MGPZZ/GitOps.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

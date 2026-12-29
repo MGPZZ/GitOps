@@ -1,0 +1,11 @@
+image:
+  repository: ""
+  pullPolicy: Always
+  tag: "latest"
+
+roleArn: ""
+region: "ap-northeast-2"
+webhookSecretName: "nat-controller-webhook"
+existingConfigSecret: ""
+tokenVersion: "initial"
+config: {}

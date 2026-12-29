@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cluster-apps
+description: Argo CD App-of-Apps parent chart with environment feature toggles and SyncWave ordering
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

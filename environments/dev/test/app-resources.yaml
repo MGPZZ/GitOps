@@ -1,0 +1,25 @@
+# KRR 사전 검증 클러스터(Infra #24)에 적용해 부하 테스트할 후보 리소스 값
+resources:
+  frontend:
+    requests: { cpu: "200m", memory: "256Mi" }
+    limits: { cpu: "500m", memory: "512Mi" }
+  userservice:
+    app:
+      requests: { cpu: "200m", memory: "256Mi" }
+      limits: {}
+  contacts:
+    app:
+      requests: { cpu: "200m", memory: "256Mi" }
+      limits: {}
+  balancereader:
+    app:
+      requests: { cpu: "200m", memory: "256Mi" }
+      limits: {}
+  ledgerwriter:
+    app:
+      requests: { cpu: "200m", memory: "256Mi" }
+      limits: {}
+  transactionhistory:
+    app:
+      requests: { cpu: "200m", memory: "256Mi" }
+      limits: {}
