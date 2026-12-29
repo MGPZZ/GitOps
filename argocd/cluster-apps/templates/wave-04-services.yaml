@@ -24,20 +24,30 @@ spec:
           components:
             backend: true
             frontend: false
-          backendQueue:
-            enabled: {{ .Values.features.waitingRoom }}
+            routes: false
     - repoURL: {{ .Values.repoURL | quote }}
       targetRevision: {{ .Values.targetRevision | quote }}
       ref: values
   destination:
     server: https://kubernetes.default.svc
     namespace: backend
+  # 대기실 훅이 <서비스>-api의 연결 대상을 backend-queue로 바꾸므로 되돌리지 않습니다.
+  ignoreDifferences:
+    {{- range list "userservice" "contacts" "balancereader" "ledgerwriter" "transactionhistory" }}
+    - kind: Service
+      namespace: backend
+      name: {{ . }}-api
+      jsonPointers:
+        - /spec/selector/app
+        - /spec/ports/0/targetPort
+    {{- end }}
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -65,10 +75,7 @@ spec:
           components:
             backend: false
             frontend: true
-          waitingRoom:
-            enabled: {{ .Values.features.waitingRoom }}
-          backendQueue:
-            enabled: {{ .Values.features.waitingRoom }}
+            routes: false
           loadgen:
             enabled: {{ .Values.features.locust }}
             host: "https://{{ .Values.domain }}"
@@ -78,18 +85,30 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: frontend
+  # 카나리 비율은 Argo Rollouts가, 파드 수는 KEDA가 바꾸므로 되돌리지 않습니다.
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      jqPathExpressions:
+        - '.spec.rules[].backendRefs[] | select(.name == "mak-app-active" or .name == "mak-app-preview") | .weight'
+    - group: argoproj.io
+      kind: Rollout
+      name: mak-app-rollout
+      jsonPointers:
+        - /spec/replicas
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
-{{- if .Values.features.waitingRoom }}
+      - RespectIgnoreDifferences=true
 ---
+# 외부 주소를 frontend 또는 대기실로 연결합니다. 대기실 훅이 helm.parameters의 waitingRoom.enabled를 바꿉니다.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: waiting-room
+  name: route-author
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "1"
@@ -100,13 +119,70 @@ spec:
   source:
     repoURL: {{ .Values.repoURL | quote }}
     targetRevision: {{ .Values.targetRevision | quote }}
-    path: charts/services/waiting-room
+    path: charts/services/app
     helm:
       valuesObject:
-        ecrRegistry: {{ .Values.ecrRegistry }}
-        priorityClassName: {{ .Values.priorityClasses.serviceCritical }}
-        valkey:
-          existingSecret: "waiting-room-valkey"
+        hostname: {{ .Values.domain }}
+        components:
+          backend: false
+          frontend: false
+          routes: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: frontend
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      jqPathExpressions:
+        - '.spec.rules[].backendRefs[] | select(.name == "mak-app-active" or .name == "mak-app-preview") | .weight'
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+      - PruneLast=true
+{{- if .Values.features.waitingRoom }}
+---
+# Valkey 주소와 waiting 노드는 Terraform 06-cache가 만듭니다. 켤 때는 06-cache 적용 후 이 값을 켜고, 끌 때는 반대로 합니다.
+# 삭제 훅이 route-author를 되돌린 뒤 지워지도록 다른 서비스보다 뒤 순서(삭제는 먼저)에 둡니다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: waiting-room
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: service
+  sources:
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      path: charts/services/waiting-room
+      helm:
+        valuesObject:
+          ecrRegistry: {{ .Values.ecrRegistry }}
+          priorityClassName: {{ .Values.priorityClasses.serviceCritical }}
+          valkey:
+            existingSecret: "waiting-room-valkey"
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      path: charts/services/app
+      helm:
+        valueFiles:
+          - $values/charts/services/waiting-room/values.yaml
+        valuesObject:
+          components:
+            backend: false
+            frontend: false
+            routes: false
+            waitingScaling: true
+    - repoURL: {{ .Values.repoURL | quote }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      ref: values
   destination:
     server: https://kubernetes.default.svc
     namespace: waiting
@@ -116,4 +192,6 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - ServerSideApply=true
+      - PruneLast=true
 {{- end }}

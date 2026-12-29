@@ -1,0 +1,26 @@
+# 대기실 켜기/끄기 훅이 route-author 앱의 waitingRoom.enabled만 바꿀 수 있게 합니다.
+# 대기실을 끌 때도 훅이 이 권한을 쓰므로 features.waitingRoom과 관계없이 항상 둡니다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: waiting-room-route-switch
+  namespace: argocd
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    resourceNames: ["route-author"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: waiting-room-route-switch
+  namespace: argocd
+subjects:
+  - kind: ServiceAccount
+    name: waiting-room-route-switch
+    namespace: waiting
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: waiting-room-route-switch

@@ -14,6 +14,8 @@ kind: Namespace
 metadata:
   name: waiting
   annotations:
+    # 대기실을 끌 때 훅이 트래픽을 되돌리기 전에 네임스페이스가 먼저 지워지지 않게 합니다(아래 keep은 동기화 삭제를 막지 못함).
+    argocd.argoproj.io/sync-options: Prune=false
     helm.sh/resource-policy: keep
 {{- end }}
 {{- if .Values.features.enableCloudflareTunnel }}

@@ -4,14 +4,14 @@ images:
   admissionGateway: "waiting-room-admission-gateway:latest"
   socket: "waiting-room-socket:latest"
   ticketApi: "waiting-room-ticket-api:latest"
-  admissionWorker: "waiting-room-admission-worker:latest"
+  queueWorker: "waiting-room-admission-worker:latest"
   backendQueue: "backend-queue:latest"
 replicas:
   frontend: 2
   admissionGateway: 2
   socket: 2
   ticketApi: 2
-  admissionWorker: 2
+  queueWorker: 2
   backendQueue: 2
 nodeSelector:
   role: waiting
@@ -21,7 +21,7 @@ tolerations:
     value: waiting
     effect: NoSchedule
 backendQueueNodeSelector:
-  role: worker
+  role: waiting
 priorityClassName: service-critical
 valkey:
   existingSecret: ""
@@ -33,8 +33,16 @@ frontendStableService: mak-app-active
 frontendCanaryService: mak-app-preview
 frontendServicePort: 80
 upstreamHttpRouteName: bank-frontend-upstreams
-sessionsPerPod: 30
-prometheusAddress: http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+# Prometheus를 shard로 나누면 개별 Prometheus에는 일부 지표만 있으므로, 모든 shard를 합쳐 주는 Thanos Query로 조회합니다.
+prometheusAddress: http://thanos-query.monitoring.svc.cluster.local:9090
+admission:
+  slowResponseMs: 1500
+  recoveryMs: 5000
+  # 준비된 파드 수 × 파드당 인원까지 입장시키고, 둘 중 적은 쪽이 정원이 됩니다. 최근 10초 응답의 절반 이상이 slowResponseMs를 넘을 때만 입장을 멈춥니다.
+  # environments/<env>/app-values.yaml의 autoscaling usersPerPod와 같은 값이어야 기다리는 사람만큼 파드가 늘고 그만큼 입장합니다.
+  usersPerPod:
+    frontend: 100
+    userservice: 40
 cpuScaling:
   enabled: true
   maxReplicas: 8
@@ -45,18 +53,22 @@ socketScaling:
   connectionsPerPod: 500
 resources:
   requests:
-    cpu: 50m
+    # 실제 사용량(최대 약 140m)보다 작게 신청하면 노드가 꽉 차도 Karpenter가 waiting 노드를 추가하지 않습니다.
+    cpu: 150m
     memory: 64Mi
   limits:
     memory: 256Mi
 backendQueue:
-  concurrency: 10
-  maxQueued: 20
-  waitMs: 200
+  maxWaitMs: 1500
+  maxReplicas: 8
+  cpuTargetUtilization: 85
+  memoryTargetUtilization: 85
+  # 준비된 파드 수 × requestsPerPod까지만 동시에 보내고 나머지는 줄을 세웁니다.
+  # environments/<env>/app-values.yaml의 autoscaling.backend.requestsPerPod와 같은 값이어야 줄이 생길 때 파드도 늘어납니다.
   ports:
-    userservice: {port: 8081, requestMs: 2000}
-    contacts: {port: 8082, requestMs: 2000}
-    balancereader: {port: 8083, requestMs: 2000}
-    ledgerwriter: {port: 8084, requestMs: 3400}
-    transactionhistory: {port: 8085, requestMs: 2000}
+    userservice: {port: 8081, requestMs: 2000, requestsPerPod: 2}
+    contacts: {port: 8082, requestMs: 2000, requestsPerPod: 4}
+    balancereader: {port: 8083, requestMs: 2000, requestsPerPod: 16}
+    ledgerwriter: {port: 8084, requestMs: 3400, requestsPerPod: 16}
+    transactionhistory: {port: 8085, requestMs: 2000, requestsPerPod: 16}
 

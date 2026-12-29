@@ -29,18 +29,35 @@ spec:
             matchLabels:
               app: waiting-room-admission-gateway
       serviceAccountName: waiting-room-admission-gateway
+      terminationGracePeriodSeconds: 60
       containers:
         - name: waiting-room-admission-gateway
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           image: {{ include "waiting-room.image" (dict "root" . "image" .Values.images.admissionGateway) | quote }}
+          imagePullPolicy: Always
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           env:
+            {{- include "waiting-room.redisEnv" . | nindent 12 }}
             {{- include "waiting-room.upstreamEnv" . | nindent 12 }}
+            - name: ADMISSION_SLOW_RESPONSE_MS
+              value: {{ .Values.admission.slowResponseMs | quote }}
+            - name: ADMISSION_RECOVERY_MS
+              value: {{ .Values.admission.recoveryMs | quote }}
             - name: TICKET_API_URL
               value: "http://waiting-room-ticket-api:8080"
+            - name: BACKEND_NAMESPACE
+              value: {{ .Values.backendNamespace | quote }}
+            - name: BACKEND_SERVICES
+              value: {{ keys .Values.backendQueue.ports | sortAlpha | join "," | quote }}
           ports:
             - containerPort: 8080
               name: http
+            - containerPort: 8087
+              name: backend
           readinessProbe:
             httpGet:
               path: /ready
@@ -61,6 +78,19 @@ spec:
       port: 80
       targetPort: http
 ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: waiting-room-backend-router
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: waiting-room-admission-gateway
+  ports:
+    - name: backend
+      port: 8087
+      targetPort: backend
+---
 apiVersion: gateway.k8s.aws/v1beta1
 kind: TargetGroupConfiguration
 metadata:
@@ -79,3 +109,47 @@ spec:
       healthCheckPort: "8080"
       healthCheckPath: "/ready"
       healthCheckProtocol: HTTP
+
+{{- range $hook, $enabled := dict "Sync" "true" "PreDelete" "false" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: waiting-room-route-{{ $hook | lower }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/hook: {{ $hook | quote }}
+    {{- if eq $hook "Sync" }}
+    argocd.argoproj.io/sync-wave: "1"
+    {{- end }}
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  activeDeadlineSeconds: 300
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: waiting-room-route-switch
+      nodeSelector:
+        {{- toYaml $.Values.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml $.Values.tolerations | nindent 8 }}
+      containers:
+        - name: route-switch
+          image: {{ include "waiting-room.image" (dict "root" $ "image" $.Values.images.admissionGateway) | quote }}
+          command: ["node", "-e"]
+          args:
+            - |-
+              {{- include "waiting-room.routeSwitch" $ | nindent 14 }}
+          env:
+            - name: NODE_EXTRA_CA_CERTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            - name: WAITING_ROOM_ENABLED
+              value: {{ $enabled | quote }}
+            - name: FRONTEND_NAMESPACE
+              value: {{ $.Values.frontendNamespace | quote }}
+            - name: BACKEND_NAMESPACE
+              value: {{ $.Values.backendNamespace | quote }}
+            - name: BACKEND_QUEUE_PORTS
+              value: {{ $.Values.backendQueue.ports | toJson | quote }}
+{{- end }}

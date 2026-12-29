@@ -18,6 +18,8 @@ kind: ScaledObject
 metadata:
   name: waiting-room-socket
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   scaleTargetRef:
     name: waiting-room-socket
